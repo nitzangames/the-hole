@@ -12,8 +12,10 @@ import { Menu } from './menu.js';
 import { load, save } from './save.js';
 import { starsForTime, goldForLevel, mergeStars, GOLD_PACKS } from './progression.js';
 import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
+import { Audio } from './audio.js';
+import { vibrate } from './haptics.js';
 
-const VERSION = '0.3.1';
+const VERSION = '0.3.2';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -72,6 +74,8 @@ const hud = new Hud(document.getElementById('hud'));
 const menu = new Menu(document.getElementById('screens'));
 let saveData = await load();
 let timeLeft = 0;
+const audio = new Audio(); audio.setMuted(saveData.settings.muted);
+let lastTier = 1;
 
 attachInput(canvas, s => { steer = s; }, () => { steer = { sx: 0, sz: 0, mag: 0 }; });
 
@@ -85,6 +89,7 @@ function startLevel(def) {
   currentDef = def; loadLevel(def); applySkin();
   timeLeft = def.time; state = 'playing'; menu.hide();
   hud.setGold(saveData.gold);
+  lastTier = 1;
 }
 
 async function buyGoldPack(packId) {
@@ -115,6 +120,7 @@ function toLevelSelect() {
 
 function onWin() {
   state = 'won';
+  audio.blip('win'); vibrate([20, 40, 20], saveData.settings.haptics);
   const id = currentDef.id;
   const stars = starsForTime(timeLeft, currentDef);
   const firstClear = !(saveData.levels[id]?.stars);
@@ -154,10 +160,12 @@ function frame(now) {
 
     // growth (lerp radius toward target)
     hole.radius += (hole.targetRadius - hole.radius) * GROW_LERP;
+    const t = holeTier(hole.radius); if (t > lastTier) { audio.blip('levelup'); vibrate(30, saveData.settings.haptics); lastTier = t; }
 
     // captures: start new ones
     for (const o of selectCaptures(hole, objects, capturesScratch)) {
       o.alive = false; captures.push(startCapture(o, hole)); growHole(hole, o.growth);
+      audio.blip('swallow'); vibrate(12, saveData.settings.haptics);
     }
     // advance captures, update meshes
     for (let i = captures.length - 1; i >= 0; i--) {
@@ -188,6 +196,13 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
+
+// Lifecycle: PlaySDK pause/resume + visibility
+if (window.PlaySDK) {
+  PlaySDK.onPause(() => { state === 'playing' && (state = 'paused'); if (audio.ctx) audio.ctx.suspend(); });
+  PlaySDK.onResume(() => { if (state === 'paused') state = 'playing'; last = performance.now(); });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && audio.ctx) audio.ctx.suspend(); });
 
 // Boot
 if (window.PlaySDK?.screenshotMode) startLevel(LEVELS[0]);
