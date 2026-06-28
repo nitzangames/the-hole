@@ -33,8 +33,8 @@ export function clearedPct(objects) {
   return dead / objects.length;
 }
 
-export function selectCaptures(hole, objects) {
-  const out = [];
+export function selectCaptures(hole, objects, out = []) {
+  out.length = 0;
   for (const o of objects) if (o.alive && canSwallow(hole, o)) out.push(o);
   return out;
 }

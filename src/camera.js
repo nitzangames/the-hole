@@ -1,10 +1,9 @@
-export function cameraTarget(holeX, holeZ, radius) {
+export function cameraTarget(holeX, holeZ, radius, out = {}) {
   const height = 9 + radius * 2.4;
   const back = 7 + radius * 1.8;
-  return {
-    px: holeX, py: height, pz: holeZ + back,
-    lookX: holeX, lookY: 0, lookZ: holeZ,
-  };
+  out.px = holeX; out.py = height; out.pz = holeZ + back;
+  out.lookX = holeX; out.lookY = 0; out.lookZ = holeZ;
+  return out;
 }
 
 export function applyCamera(camera, t, lerp, v) {

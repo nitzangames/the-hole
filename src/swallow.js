@@ -9,12 +9,12 @@ export function stepCapture(capture, hole, dt) {
   return capture.t / CAPTURE_DURATION;
 }
 
-export function captureTransform(capture, hole, progress) {
+export function captureTransform(capture, hole, progress, out = {}) {
   const e = progress * progress; // ease-in: accelerates into the hole
-  const x = capture.fromX + (hole.x - capture.fromX) * e;
-  const z = capture.fromZ + (hole.z - capture.fromZ) * e;
-  const y = -2.5 * e;                 // sinks below ground
-  const scale = 1 - 0.85 * e;         // shrinks as it falls
-  const spin = progress * Math.PI * 2; // one tumble
-  return { x, y, z, scale, spin };
+  out.x = capture.fromX + (hole.x - capture.fromX) * e;
+  out.z = capture.fromZ + (hole.z - capture.fromZ) * e;
+  out.y = -2.5 * e;                 // sinks below ground
+  out.scale = 1 - 0.85 * e;         // shrinks as it falls
+  out.spin = progress * Math.PI * 2; // one tumble
+  return out;
 }

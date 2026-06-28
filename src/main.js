@@ -37,6 +37,10 @@ const rim = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), new THREE.MeshBa
 rim.rotation.x = -Math.PI / 2; rim.position.y = 0.03; holeGroup.add(rim);
 scene.add(holeGroup);
 
+const camTargetScratch = {};
+const capTfScratch = {};
+const capturesScratch = [];
+
 let ground, hole, objects, total, meshes, captures, steer = { sx: 0, sz: 0, mag: 0 };
 
 function loadLevel(def) {
@@ -87,14 +91,14 @@ function frame(now) {
   hole.radius += (hole.targetRadius - hole.radius) * GROW_LERP;
 
   // captures: start new ones
-  for (const o of selectCaptures(hole, objects)) {
+  for (const o of selectCaptures(hole, objects, capturesScratch)) {
     o.alive = false; captures.push(startCapture(o, hole)); growHole(hole, o.growth);
   }
   // advance captures, update meshes
   for (let i = captures.length - 1; i >= 0; i--) {
     const c = captures[i]; const p = stepCapture(c, hole, dt);
     const m = meshes.get(c.obj.id);
-    const tf = captureTransform(c, hole, p);
+    const tf = captureTransform(c, hole, p, capTfScratch);
     m.position.set(tf.x, tf.y, tf.z); m.scale.setScalar(tf.scale); m.rotation.y = c.obj.rot + tf.spin;
     if (p >= 1) { scene.remove(m); meshes.delete(c.obj.id); captures.splice(i, 1); }
   }
@@ -103,7 +107,7 @@ function frame(now) {
   holeGroup.position.set(hole.x, 0, hole.z); holeGroup.scale.setScalar(hole.radius);
 
   // camera
-  applyCamera(camera, cameraTarget(hole.x, hole.z, hole.radius), 0.1, camScratch);
+  applyCamera(camera, cameraTarget(hole.x, hole.z, hole.radius, camTargetScratch), 0.1, camScratch);
 
   renderer.render(scene, camera);
 
