@@ -9,14 +9,15 @@ import { drainImpulse } from './drain.js';
 
 export { drainImpulse };
 
-export const SINK_DEPTH = 3.5;      // drain sink point this far below the ground
-export const DESPAWN_Y = -2.5;      // remove a body/mesh once it has fallen past this
-export const DRAIN_STRENGTH = 14;   // inward+downward pull toward the drain (accel)
+export const DESPAWN_Y = -45;       // let things fall a long way before cleanup
+export const MAX_AGE = 7;           // hard backstop so bodies can't accumulate forever
+export const FUNNEL_TOP = -4;       // only funnel toward centre while near the mouth
+export const DRAIN_STRENGTH = 12;   // horizontal pull toward the hole axis
 
 export function createSwallowWorld() {
-  // No ground plane. Gentle gravity so the tip-and-tumble into the mouth is
-  // actually visible before the object sinks below the hole disc.
-  return new World({ gravity: new Vec3(0, -11, 0), fixedDt: 1 / 120 });
+  // No ground plane — captured bodies fall freely through the map. Gentle gravity so
+  // the tip-in is visible, then they keep accelerating down for a long, visible drop.
+  return new World({ gravity: new Vec3(0, -12, 0), fixedDt: 1 / 120 });
 }
 
 // `pivot` is a THREE.Group centred on the object's visual middle (so it tumbles
@@ -37,24 +38,31 @@ export function startSwallow(world, obj, pivot, hole) {
   body.velocity.set((dx / d) * 1.0, -0.4, (dz / d) * 1.0);
   body.userData = { mesh: pivot };
   world.addBody(body);
-  return { body, mesh: pivot };
+  return { body, mesh: pivot, age: 0 };
 }
 
-// Advance the simulation one frame: apply the drain pull, step, sync meshes, and
-// return the records that have fallen out of sight so the caller can dispose them.
+// Advance the simulation one frame. Near the mouth we funnel objects toward the
+// hole's vertical axis (so they go down the shaft, not into the walls); once past
+// FUNNEL_TOP they free-fall straight down under gravity — all the way through the
+// map until they pass DESPAWN_Y (or hit MAX_AGE). Returns records to dispose.
 export function stepSwallow(world, records, hole, dt) {
-  const sx = hole.x, sy = -SINK_DEPTH, sz = hole.z;
   for (const r of records) {
     const p = r.body.position;
-    const imp = drainImpulse(p.x, p.y, p.z, sx, sy, sz, DRAIN_STRENGTH * dt);
-    r.body.velocity.x += imp.x; r.body.velocity.y += imp.y; r.body.velocity.z += imp.z;
+    if (p.y > FUNNEL_TOP) {
+      // horizontal-only pull toward the hole axis (gravity does the falling)
+      const imp = drainImpulse(p.x, p.y, p.z, hole.x, p.y, hole.z, DRAIN_STRENGTH * dt);
+      r.body.velocity.x += imp.x; r.body.velocity.z += imp.z;
+    }
+    r.age += dt;
   }
   world.step(dt);
   const dead = [];
   for (let i = records.length - 1; i >= 0; i--) {
     const r = records[i];
     syncMesh(r.body, r.mesh);
-    if (r.body.position.y < DESPAWN_Y) { world.removeBody(r.body); dead.push(r); records.splice(i, 1); }
+    if (r.body.position.y < DESPAWN_Y || r.age > MAX_AGE) {
+      world.removeBody(r.body); dead.push(r); records.splice(i, 1);
+    }
   }
   return dead;
 }

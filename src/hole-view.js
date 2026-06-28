@@ -12,7 +12,7 @@ import * as THREE from 'three';
 // radius, so any object that reaches the visible edge is already being swallowed —
 // nothing ever sits inside the opening un-eaten. The pit is an unlit blue gradient
 // so it reads like sky/void showing through the ground.
-const PIT_DEPTH = 3.4;
+const PIT_DEPTH = 7;   // deep open shaft — objects fall all the way down through it
 const REF = 1;
 const RIM_INNER = 0.82; // visible opening as a fraction of the hole radius
 const RIM_OUTER = 1.05; // overhangs the stencil punch so there's no seam
@@ -54,20 +54,15 @@ export function createHoleView() {
   group.add(mask);
 
   // 2) pit walls — unlit blue gradient (sky showing through), only inside the hole.
+  // Open-ended (no bottom cap) and tapering, so you can see straight down the shaft
+  // and watch objects fall all the way through into the sky below the map.
   const wallMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
   Object.assign(wallMat, { stencilWrite: true, stencilRef: REF, stencilFunc: THREE.EqualStencilFunc });
-  const walls = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.5, PIT_DEPTH, 64, 1, true), wallMat);
+  const walls = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.3, PIT_DEPTH, 64, 1, true), wallMat);
   walls.position.y = -PIT_DEPTH / 2; walls.renderOrder = 3;
   group.add(walls);
 
-  // 3) deep bottom of the pit.
-  const botMat = new THREE.MeshBasicMaterial({ color: 0x1b3a6b });
-  Object.assign(botMat, { stencilWrite: true, stencilRef: REF, stencilFunc: THREE.EqualStencilFunc });
-  const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.5, 48), botMat);
-  bottom.rotation.x = -Math.PI / 2; bottom.position.y = -PIT_DEPTH + 0.05; bottom.renderOrder = 3;
-  group.add(bottom);
-
-  // 4) surface rim ring — frames the opening; inner edge < hole radius (see note above).
+  // 3) surface rim ring — frames the opening; inner edge < hole radius (see note above).
   const rim = new THREE.Mesh(new THREE.RingGeometry(RIM_INNER, RIM_OUTER, 64),
     new THREE.MeshBasicMaterial({ color: 0x123 }));
   rim.rotation.x = -Math.PI / 2; rim.position.y = 0.012; rim.renderOrder = 4;
@@ -78,15 +73,13 @@ export function createHoleView() {
     const r = hole.radius;
     mask.scale.set(r, r, 1);
     walls.scale.set(r, 1, r);
-    bottom.scale.set(r, r, 1);
     rim.scale.set(r, r, 1);
   }
   function setSkin(discHex, rimHex) {
-    const top = lighten(discHex, 0.30), bot = darken(discHex, 0.40);
+    const top = lighten(discHex, 0.30), bot = darken(discHex, 0.45);
     const tex = makeWallTexture(top, bot);
     if (wallMat.map) wallMat.map.dispose();
     wallMat.map = tex; wallMat.color.setHex(0xffffff); wallMat.needsUpdate = true;
-    botMat.color.copy(darken(discHex, 0.55));
     rim.material.color.setHex(rimHex);
   }
 
