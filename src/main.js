@@ -7,6 +7,7 @@ import { buildObjectMesh } from './objects.js';
 import { attachInput } from './input.js';
 import { cameraTarget, applyCamera } from './camera.js';
 import { createSwallowWorld, startSwallow, stepSwallow, clearSwallows } from './physics-swallow.js';
+import { createHoleView, applyGroundStencil } from './hole-view.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { load, save } from './save.js';
@@ -15,12 +16,12 @@ import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
 import { Audio } from './audio.js';
 import { vibrate } from './haptics.js';
 
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
 const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, stencil: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -36,13 +37,9 @@ scene.add(sun);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
 const camScratch = new THREE.Vector3();
 
-// --- hole visual (disc + rim), resized each frame ---
-const holeGroup = new THREE.Group();
-const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x05060a }));
-disc.rotation.x = -Math.PI / 2; disc.position.y = 0.02; holeGroup.add(disc);
-const rim = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), new THREE.MeshBasicMaterial({ color: 0x161922 }));
-rim.rotation.x = -Math.PI / 2; rim.position.y = 0.03; holeGroup.add(rim);
-scene.add(holeGroup);
+// --- hole visual: a real stencil-punched pit you can see objects fall into ---
+const holeView = createHoleView();
+scene.add(holeView.group);
 
 const camTargetScratch = {};
 const capturesScratch = [];
@@ -65,9 +62,10 @@ function loadLevel(def) {
   if (ground) { disposeObject3D(ground); scene.remove(ground); }
   if (meshes) for (const m of meshes.values()) { disposeObject3D(m); scene.remove(m); }
   if (captures) { for (const r of captures) { disposeObject3D(r.mesh); scene.remove(r.mesh); } clearSwallows(swallowWorld, captures); }
-  ground = new THREE.Mesh(new THREE.PlaneGeometry(def.ground * 2, def.ground * 2),
-    new THREE.MeshStandardMaterial({ color: 0x7ec850, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x7ec850, roughness: 1 });
+  applyGroundStencil(groundMat); // skip drawing the ground inside the hole region
+  ground = new THREE.Mesh(new THREE.PlaneGeometry(def.ground * 2, def.ground * 2), groundMat);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = 2; scene.add(ground);
 
   hole = createHole(HOLE_START_RADIUS);
   const placed = placeObjects(def); objects = placed.objects;
@@ -92,8 +90,7 @@ attachInput(canvas, s => { steer = s; }, () => { steer = { sx: 0, sz: 0, mag: 0 
 
 function applySkin() {
   const sk = getSkin(saveData.skins.equipped);
-  disc.material.color.setHex(sk.disc);
-  rim.material.color.setHex(sk.rim);
+  holeView.setSkin(sk.disc, sk.rim);
 }
 
 function startLevel(def) {
@@ -196,8 +193,8 @@ function frame(now) {
     const dead = stepSwallow(swallowWorld, captures, hole, dt);
     for (const r of dead) { scene.remove(r.mesh); disposeObject3D(r.mesh); }
 
-    // hole visual
-    holeGroup.position.set(hole.x, 0, hole.z); holeGroup.scale.setScalar(hole.radius);
+    // hole visual (stencil pit follows + scales with the hole)
+    holeView.update(hole);
 
     // camera
     applyCamera(camera, cameraTarget(hole.x, hole.z, hole.radius, camTargetScratch), 0.1, camScratch);
