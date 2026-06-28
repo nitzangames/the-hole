@@ -1,8 +1,10 @@
+// `disc` is the pit's void color (the walls gradient is derived from it); `rim` is
+// the surface ring that frames the opening.
 export const SKINS = [
-  { id: 'classic', name: 'Classic Void', price: 0,   disc: 0x05060a, rim: 0x161922 },
-  { id: 'lava',    name: 'Lava',         price: 120, disc: 0x1a0500, rim: 0xff5a1e },
-  { id: 'galaxy',  name: 'Galaxy',       price: 200, disc: 0x0a0420, rim: 0x8b5cf6 },
-  { id: 'neon',    name: 'Neon',         price: 320, disc: 0x001012, rim: 0x18f0c8 },
+  { id: 'classic', name: 'Sky',    price: 0,   disc: 0x4aa3e8, rim: 0x10283f },
+  { id: 'lava',    name: 'Lava',   price: 120, disc: 0xff6a26, rim: 0x3a1000 },
+  { id: 'galaxy',  name: 'Galaxy', price: 200, disc: 0x7d44d6, rim: 0x1d0c3a },
+  { id: 'neon',    name: 'Neon',   price: 320, disc: 0x1ed9c2, rim: 0x033c35 },
 ];
 
 export function getSkin(id) { return SKINS.find(s => s.id === id) || SKINS[0]; }
