@@ -8,7 +8,7 @@ import { attachInput } from './input.js';
 import { cameraTarget, applyCamera } from './camera.js';
 import { startCapture, stepCapture, captureTransform } from './swallow.js';
 
-const VERSION = '0.2.1';
+const VERSION = '0.2.2';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
