@@ -15,7 +15,7 @@ import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
 import { Audio } from './audio.js';
 import { vibrate } from './haptics.js';
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -48,19 +48,26 @@ const camTargetScratch = {};
 const capTfScratch = {};
 const capturesScratch = [];
 
-let ground, hole, objects, total, meshes, captures, steer = { sx: 0, sz: 0, mag: 0 };
+let ground, hole, objects, meshes, captures, steer = { sx: 0, sz: 0, mag: 0 };
 let currentDef, state = 'title';
 
+function disposeObject3D(obj) {
+  obj.traverse(c => {
+    if (c.geometry) c.geometry.dispose();
+    if (c.material) { Array.isArray(c.material) ? c.material.forEach(m => m.dispose()) : c.material.dispose(); }
+  });
+}
+
 function loadLevel(def) {
-  // clear previous
-  if (ground) scene.remove(ground);
-  if (meshes) for (const m of meshes.values()) scene.remove(m);
+  // clear previous — dispose GPU resources before removal
+  if (ground) { disposeObject3D(ground); scene.remove(ground); }
+  if (meshes) for (const m of meshes.values()) { disposeObject3D(m); scene.remove(m); }
   ground = new THREE.Mesh(new THREE.PlaneGeometry(def.ground * 2, def.ground * 2),
     new THREE.MeshStandardMaterial({ color: 0x7ec850, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
   hole = createHole(HOLE_START_RADIUS);
-  const placed = placeObjects(def); objects = placed.objects; total = placed.total;
+  const placed = placeObjects(def); objects = placed.objects;
   meshes = new Map(); captures = [];
   for (const o of objects) {
     const m = buildObjectMesh(THREE, o.type);
@@ -71,6 +78,7 @@ function loadLevel(def) {
 }
 
 const hud = new Hud(document.getElementById('hud'));
+hud.onPause(() => toLevelSelect());
 const menu = new Menu(document.getElementById('screens'));
 let saveData = await load();
 let timeLeft = 0;
@@ -95,6 +103,7 @@ function startLevel(def) {
 async function buyGoldPack(packId) {
   const pack = GOLD_PACKS.find(p => p.id === packId); if (!pack) return;
   const sdk = window.PlaySDK;
+  if (sdk && !sdk.nbucks?.spend) return;
   if (sdk?.nbucks?.spend) {
     try {
       await sdk.nbucks.spend({ amount: pack.nbucks, reason: 'gold_pack:' + pack.id });
