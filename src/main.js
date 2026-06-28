@@ -15,7 +15,7 @@ import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
 import { Audio } from './audio.js';
 import { vibrate } from './haptics.js';
 
-const VERSION = '0.4.1';
+const VERSION = '0.4.2';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -83,7 +83,7 @@ const menu = new Menu(document.getElementById('screens'));
 let saveData = await load();
 let timeLeft = 0;
 const audio = new Audio(); audio.setMuted(saveData.settings.muted);
-let lastTier = 1;
+let lastTier = holeTier(HOLE_START_RADIUS);
 
 attachInput(canvas, s => { steer = s; }, () => { steer = { sx: 0, sz: 0, mag: 0 }; });
 
@@ -97,7 +97,7 @@ function startLevel(def) {
   currentDef = def; loadLevel(def); applySkin();
   timeLeft = def.time; state = 'playing'; menu.hide();
   hud.setGold(saveData.gold);
-  lastTier = 1;
+  lastTier = holeTier(HOLE_START_RADIUS);
 }
 
 async function buyGoldPack(packId) {

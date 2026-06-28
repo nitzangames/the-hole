@@ -19,8 +19,14 @@ export function growHole(hole, growthArea) {
   return hole;
 }
 
+// Size-based swallow: an object falls in as soon as the hole is bigger than the
+// object's footprint AND the object's center is over the hole. This keeps the
+// swallow rule matched to what the player sees — if the hole visibly engulfs it,
+// it goes in. Growing (eating things) is what lets you take on bigger footprints.
+// holeTier no longer gates swallowing — it only drives the "level-up" audio cue
+// as the hole crosses size milestones.
 export function canSwallow(hole, obj) {
-  if (holeTier(hole.radius) < obj.tier) return false;
+  if (hole.radius < obj.footprint) return false;
   const dx = obj.x - hole.x, dz = obj.z - hole.z;
   return (dx * dx + dz * dz) <= hole.radius * hole.radius;
 }

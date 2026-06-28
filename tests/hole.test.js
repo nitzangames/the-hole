@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { createHole, holeTier, growHole, canSwallow, radiusToArea, areaToRadius } from '../src/hole.js';
 import { HOLE_START_RADIUS, TIER_THRESHOLDS } from '../src/constants.js';
 
-test('createHole starts at start radius and can eat tier 1', () => {
+test('createHole starts at start radius and can eat only the smallest props', () => {
   const h = createHole(HOLE_START_RADIUS);
   assert.equal(h.radius, HOLE_START_RADIUS);
-  assert.equal(holeTier(h.radius), 1);
+  // At start the hole swallows tiny things (footprint < start radius) but not larger ones.
+  assert.equal(canSwallow(h, { x: 0, z: 0, footprint: 0.3 }), true);   // e.g. a hydrant
+  assert.equal(canSwallow(h, { x: 0, z: 0, footprint: 1.0 }), false);  // e.g. a big tree — must grow first
 });
 
 test('holeTier increases with radius per thresholds', () => {
@@ -28,10 +30,16 @@ test('growHole raises targetRadius by accumulating area', () => {
   assert.ok(Math.abs(h.targetRadius - 2.0) < 1e-6);
 });
 
-test('canSwallow requires both tier and distance', () => {
-  const h = createHole(2.2); // tier 2
+test('canSwallow requires the hole bigger than the object AND the object over it', () => {
+  const h = createHole(2.2);
   h.x = 0; h.z = 0;
-  assert.equal(canSwallow(h, { x: 0, z: 0, tier: 2, footprint: 0.9 }), true);  // in range, right tier
-  assert.equal(canSwallow(h, { x: 0, z: 0, tier: 3, footprint: 0.9 }), false); // too high a tier
-  assert.equal(canSwallow(h, { x: 10, z: 0, tier: 1, footprint: 0.3 }), false); // too far
+  assert.equal(canSwallow(h, { x: 0, z: 0, footprint: 0.9 }), true);  // hole bigger than object, on top
+  assert.equal(canSwallow(h, { x: 0, z: 0, footprint: 3.0 }), false); // hole smaller than object's footprint
+  assert.equal(canSwallow(h, { x: 10, z: 0, footprint: 0.3 }), false); // small enough but too far away
+});
+
+test('canSwallow swallows as soon as the hole is bigger than the object (no tier gate)', () => {
+  // Regression for the "hole clearly bigger than the tree but won't eat it" bug.
+  const h = createHole(2.8); // visually large hole
+  assert.equal(canSwallow(h, { x: 0, z: 0, footprint: 1.2 }), true); // bigtree-sized object falls in
 });

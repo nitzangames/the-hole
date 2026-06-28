@@ -58,15 +58,19 @@ function buildTower(THREE) {
   return g;
 }
 
+// footprint ≈ the object's visual ground radius, so the hole swallows it exactly
+// when it looks big enough to. growth ≈ 0.55·π·footprint² (a bit more than half the
+// object's own area), giving a smooth grow-to-eat-bigger ramp. `tier` is kept only
+// as content metadata (level authoring / difficulty escalation), not for swallowing.
 export const OBJECT_TYPES = {
-  hydrant:   { tier: 1, footprint: 0.30, growth: 0.5,  build: buildHydrant },
-  trashcan:  { tier: 1, footprint: 0.35, growth: 0.6,  build: buildTrashcan },
-  bench:     { tier: 2, footprint: 0.90, growth: 2.2,  build: buildBench },
-  smalltree: { tier: 2, footprint: 0.70, growth: 2.0,  build: buildSmallTree },
-  car:       { tier: 3, footprint: 1.30, growth: 6.0,  build: buildCar },
-  bigtree:   { tier: 3, footprint: 1.20, growth: 6.0,  build: buildBigTree },
-  house:     { tier: 4, footprint: 2.20, growth: 18.0, build: buildHouse },
-  tower:     { tier: 5, footprint: 3.00, growth: 45.0, build: buildTower },
+  hydrant:   { tier: 1, footprint: 0.30, growth: 0.16, build: buildHydrant },
+  trashcan:  { tier: 1, footprint: 0.35, growth: 0.22, build: buildTrashcan },
+  smalltree: { tier: 2, footprint: 0.55, growth: 0.5,  build: buildSmallTree },
+  bench:     { tier: 2, footprint: 0.75, growth: 1.0,  build: buildBench },
+  bigtree:   { tier: 3, footprint: 1.05, growth: 1.9,  build: buildBigTree },
+  car:       { tier: 3, footprint: 1.20, growth: 2.5,  build: buildCar },
+  house:     { tier: 4, footprint: 1.70, growth: 5.0,  build: buildHouse },
+  tower:     { tier: 5, footprint: 2.40, growth: 10.0, build: buildTower },
 };
 export const TYPE_NAMES = Object.keys(OBJECT_TYPES);
 
