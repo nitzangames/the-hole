@@ -10,10 +10,10 @@ import { startCapture, stepCapture, captureTransform } from './swallow.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { load, save } from './save.js';
-import { starsForTime, goldForLevel, mergeStars } from './progression.js';
+import { starsForTime, goldForLevel, mergeStars, GOLD_PACKS } from './progression.js';
 import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -87,10 +87,24 @@ function startLevel(def) {
   hud.setGold(saveData.gold);
 }
 
+async function buyGoldPack(packId) {
+  const pack = GOLD_PACKS.find(p => p.id === packId); if (!pack) return;
+  const sdk = window.PlaySDK;
+  if (sdk?.nbucks?.spend) {
+    try {
+      await sdk.nbucks.spend({ amount: pack.nbucks, reason: 'gold_pack:' + pack.id });
+    } catch { return; } // user cancelled or insufficient NBucks
+  }
+  saveData = { ...saveData, gold: saveData.gold + pack.gold };
+  await save(saveData); hud.setGold(saveData.gold);
+  openShop();
+}
+
 function openShop() {
   menu.showShop(saveData,
     id => { saveData = buySkin(saveData, id); save(saveData); openShop(); },
     id => { saveData = equipSkin(saveData, id); save(saveData); applySkin(); openShop(); },
+    buyGoldPack,
     toLevelSelect);
 }
 

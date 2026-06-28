@@ -1,5 +1,6 @@
 import { LEVELS } from './levels.js';
-import { SKINS, getSkin, canBuy } from './skins.js';
+import { SKINS, canBuy } from './skins.js';
+import { GOLD_PACKS } from './progression.js';
 
 export class Menu {
   constructor(root) { this.root = root; }
@@ -48,7 +49,7 @@ export class Menu {
     const sp = document.createElement('div'); sp.style.flex = '1'; s.appendChild(sp);
   }
 
-  showShop(save, onBuy, onEquip, onClose) {
+  showShop(save, onBuy, onEquip, onBuyPack, onClose) {
     this._clear(); const s = this._screen();
     s.innerHTML = `<h1>Skins</h1><p class="sub">★ ${save.gold}</p>`;
     const grid = document.createElement('div'); grid.className = 'shop-grid';
@@ -66,6 +67,18 @@ export class Menu {
       item.appendChild(btn); grid.appendChild(item);
     }
     s.appendChild(grid);
+    const sec = document.createElement('p'); sec.className = 'sub'; sec.textContent = 'Get Gold';
+    s.appendChild(sec);
+    const packs = document.createElement('div'); packs.className = 'shop-grid';
+    for (const p of GOLD_PACKS) {
+      const item = document.createElement('div'); item.className = 'shop-item';
+      item.innerHTML = `<div style="font-size:22px">★ ${p.gold}</div>`;
+      const btn = document.createElement('button'); btn.className = 'menu-btn';
+      btn.innerHTML = `<span class="nbuck-coin">N</span>${p.nbucks}`;
+      btn.onclick = () => onBuyPack(p.id);
+      item.appendChild(btn); packs.appendChild(item);
+    }
+    s.appendChild(packs);
     const close = document.createElement('button'); close.className = 'menu-btn secondary'; close.textContent = 'Back';
     close.onclick = onClose; s.appendChild(close);
   }

@@ -1,3 +1,9 @@
+export const GOLD_PACKS = [
+  { id: 'small',  gold: 100,  nbucks: 5  },
+  { id: 'medium', gold: 450,  nbucks: 15 },
+  { id: 'large',  gold: 1600, nbucks: 40 },
+];
+
 export const GOLD_PER_STAR = 20;
 export const FIRST_CLEAR_BONUS = 40;
 
