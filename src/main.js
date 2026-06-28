@@ -15,7 +15,7 @@ import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
 import { Audio } from './audio.js';
 import { vibrate } from './haptics.js';
 
-const VERSION = '0.3.2';
+const VERSION = '0.4.0';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -113,9 +113,15 @@ function openShop() {
     toLevelSelect);
 }
 
+function onToggle(key) {
+  saveData = { ...saveData, settings: { ...saveData.settings, [key]: !saveData.settings[key] } };
+  if (key === 'muted') audio.setMuted(saveData.settings.muted);
+  save(saveData); toLevelSelect();
+}
+
 function toLevelSelect() {
   state = 'title';
-  menu.showLevelSelect(saveData, startLevel, openShop);
+  menu.showLevelSelect(saveData, startLevel, openShop, onToggle);
 }
 
 function onWin() {

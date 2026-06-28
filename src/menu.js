@@ -17,7 +17,7 @@ export class Menu {
     const sp = document.createElement('div'); sp.style.flex = '1'; s.appendChild(sp);
   }
 
-  showLevelSelect(save, onPlay, onShop) {
+  showLevelSelect(save, onPlay, onShop, onToggle) {
     this._clear(); const s = this._screen();
     s.innerHTML = `<h1>Levels</h1><p class="sub">★ ${save.gold}</p>`;
     const grid = document.createElement('div'); grid.className = 'lvl-grid';
@@ -33,6 +33,12 @@ export class Menu {
     s.appendChild(grid);
     const shop = document.createElement('button'); shop.className = 'menu-btn secondary'; shop.textContent = 'Shop';
     shop.onclick = onShop; s.appendChild(shop);
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;margin-top:8px';
+    const mk = (label, on) => { const b = document.createElement('button'); b.className = 'menu-btn secondary';
+      b.style.maxWidth = '160px'; b.textContent = label; b.onclick = on; return b; };
+    row.appendChild(mk(save.settings.muted ? '🔇 Muted' : '🔊 Sound', () => onToggle('muted')));
+    row.appendChild(mk(save.settings.haptics ? '📳 Haptics' : '📴 Haptics', () => onToggle('haptics')));
+    s.appendChild(row);
   }
 
   showWin(data) {
