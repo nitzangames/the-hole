@@ -1,0 +1,11 @@
+.git/*
+.gitignore
+.superpowers/*
+.DS_Store
+docs/*
+tests/*
+node_modules/*
+render-thumbnail.js
+README.md
+*.log
+.zipignore
