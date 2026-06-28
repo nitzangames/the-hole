@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const VERSION = '0.1.5';
+const VERSION = '0.1.6';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
