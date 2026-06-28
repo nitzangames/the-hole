@@ -7,8 +7,9 @@ import { buildObjectMesh } from './objects.js';
 import { attachInput } from './input.js';
 import { cameraTarget, applyCamera } from './camera.js';
 import { startCapture, stepCapture, captureTransform } from './swallow.js';
+import { Hud } from './hud.js';
 
-const VERSION = '0.2.2';
+const VERSION = '0.2.3';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -65,6 +66,9 @@ function loadLevel(def) {
 let currentDef = LEVELS[0];
 loadLevel(currentDef);
 
+const hud = new Hud(document.getElementById('hud'));
+let timeLeft = currentDef.time;
+
 attachInput(canvas, s => { steer = s; }, () => { steer = { sx: 0, sz: 0, mag: 0 }; });
 
 function resize() {
@@ -108,6 +112,11 @@ function frame(now) {
 
   // camera
   applyCamera(camera, cameraTarget(hole.x, hole.z, hole.radius, camTargetScratch), 0.1, camScratch);
+
+  // HUD
+  timeLeft = Math.max(0, timeLeft - dt);
+  hud.setTimer(timeLeft);
+  hud.setPct(window.__pct);
 
   renderer.render(scene, camera);
 
