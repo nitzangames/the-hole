@@ -6,7 +6,7 @@ import { placeObjects, clearedPct, selectCaptures } from './world.js';
 import { buildObjectMesh } from './objects.js';
 import { attachInput } from './input.js';
 import { cameraTarget, applyCamera } from './camera.js';
-import { startCapture, stepCapture, captureTransform } from './swallow.js';
+import { createSwallowWorld, startSwallow, stepSwallow, clearSwallows } from './physics-swallow.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { load, save } from './save.js';
@@ -15,7 +15,7 @@ import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
 import { Audio } from './audio.js';
 import { vibrate } from './haptics.js';
 
-const VERSION = '0.4.2';
+const VERSION = '0.5.0';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -45,8 +45,10 @@ rim.rotation.x = -Math.PI / 2; rim.position.y = 0.03; holeGroup.add(rim);
 scene.add(holeGroup);
 
 const camTargetScratch = {};
-const capTfScratch = {};
 const capturesScratch = [];
+
+// Real-physics swallow world (captured objects tumble + drain into the hole).
+const swallowWorld = createSwallowWorld();
 
 let ground, hole, objects, meshes, captures, steer = { sx: 0, sz: 0, mag: 0 };
 let currentDef, state = 'title';
@@ -62,6 +64,7 @@ function loadLevel(def) {
   // clear previous — dispose GPU resources before removal
   if (ground) { disposeObject3D(ground); scene.remove(ground); }
   if (meshes) for (const m of meshes.values()) { disposeObject3D(m); scene.remove(m); }
+  if (captures) { for (const r of captures) { disposeObject3D(r.mesh); scene.remove(r.mesh); } clearSwallows(swallowWorld, captures); }
   ground = new THREE.Mesh(new THREE.PlaneGeometry(def.ground * 2, def.ground * 2),
     new THREE.MeshStandardMaterial({ color: 0x7ec850, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -177,19 +180,21 @@ function frame(now) {
     hole.radius += (hole.targetRadius - hole.radius) * GROW_LERP;
     const t = holeTier(hole.radius); if (t > lastTier) { audio.blip('levelup'); vibrate(30, saveData.settings.haptics); lastTier = t; }
 
-    // captures: start new ones
+    // captures: each swallowed object becomes a physics rigidbody. Reparent its mesh
+    // under a pivot centred on its visual middle so it tumbles about its centre.
     for (const o of selectCaptures(hole, objects, capturesScratch)) {
-      o.alive = false; captures.push(startCapture(o, hole)); growHole(hole, o.growth);
+      o.alive = false; growHole(hole, o.growth);
+      const m = meshes.get(o.id); meshes.delete(o.id);
+      const cy = o.footprint * 0.8;
+      const pivot = new THREE.Group();
+      pivot.position.set(o.x, cy, o.z);
+      scene.remove(m); m.position.set(0, -cy, 0); pivot.add(m); scene.add(pivot);
+      captures.push(startSwallow(swallowWorld, o, pivot, hole));
       audio.blip('swallow'); vibrate(12, saveData.settings.haptics);
     }
-    // advance captures, update meshes
-    for (let i = captures.length - 1; i >= 0; i--) {
-      const c = captures[i]; const p = stepCapture(c, hole, dt);
-      const m = meshes.get(c.obj.id);
-      const tf = captureTransform(c, hole, p, capTfScratch);
-      m.position.set(tf.x, tf.y, tf.z); m.scale.setScalar(tf.scale); m.rotation.y = c.obj.rot + tf.spin;
-      if (p >= 1) { scene.remove(m); meshes.delete(c.obj.id); captures.splice(i, 1); }
-    }
+    // advance physics; dispose bodies/meshes that have fallen out of sight
+    const dead = stepSwallow(swallowWorld, captures, hole, dt);
+    for (const r of dead) { scene.remove(r.mesh); disposeObject3D(r.mesh); }
 
     // hole visual
     holeGroup.position.set(hole.x, 0, hole.z); holeGroup.scale.setScalar(hole.radius);
