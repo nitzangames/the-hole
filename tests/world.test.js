@@ -5,13 +5,18 @@ import { LEVELS } from '../src/levels.js';
 import { createHole } from '../src/hole.js';
 import { START_EXCLUSION } from '../src/constants.js';
 
-test('placeObjects yields the right total and is deterministic', () => {
-  const def = LEVELS[0];
-  const expected = def.spawns.reduce((n, s) => n + s.count, 0);
+test('placeObjects yields objects and is deterministic', () => {
+  const def = LEVELS[0]; // city layout
   const a = placeObjects(def), b = placeObjects(def);
-  assert.equal(a.total, expected);
-  assert.equal(a.objects.length, expected);
+  assert.ok(a.total > 0);
+  assert.equal(a.total, a.objects.length);
   assert.deepEqual(a.objects.map(o => [o.x, o.z]), b.objects.map(o => [o.x, o.z]));
+});
+
+test('a spawn-list level also yields the right total', () => {
+  const def = LEVELS[1]; // spawn-based
+  const expected = def.spawns.reduce((n, s) => n + s.count, 0);
+  assert.equal(placeObjects(def).total, expected);
 });
 
 test('no object spawns inside the start exclusion zone or outside the ground', () => {

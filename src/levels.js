@@ -1,9 +1,6 @@
 export const LEVELS = [
-  { id: '1', name: 'First Bites', ground: 16, time: 70, seed: 101,
-    spawns: [ { type: 'hydrant', count: 6 }, { type: 'trashcan', count: 5 },
-              { type: 'smalltree', count: 5 }, { type: 'bench', count: 3 },
-              { type: 'car', count: 3 }, { type: 'house', count: 1 } ],
-    stars: { three: 30, two: 12 } },
+  { id: '1', name: 'City Blocks', ground: 24, time: 150, seed: 101, layout: 'city',
+    stars: { three: 75, two: 30 } },
   { id: '2', name: 'Neighborhood', ground: 20, time: 80,  seed: 202,
     spawns: [ { type: 'hydrant', count: 7 }, { type: 'trashcan', count: 6 },
               { type: 'smalltree', count: 7 }, { type: 'bench', count: 4 },
