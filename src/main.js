@@ -1,0 +1,224 @@
+import * as THREE from 'three';
+import { HOLE_START_RADIUS, MOVE_SPEED_BASE, MOVE_SPEED_PER_R, VEL_LERP, GROW_LERP } from './constants.js';
+import { createHole, growHole, holeTier } from './hole.js';
+import { LEVELS } from './levels.js';
+import { placeObjects, clearedPct, selectCaptures } from './world.js';
+import { buildObjectMesh } from './objects.js';
+import { attachInput } from './input.js';
+import { cameraTarget, applyCamera } from './camera.js';
+import { startCapture, stepCapture, captureTransform } from './swallow.js';
+import { Hud } from './hud.js';
+import { Menu } from './menu.js';
+import { load, save } from './save.js';
+import { starsForTime, goldForLevel, mergeStars, GOLD_PACKS } from './progression.js';
+import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
+import { Audio } from './audio.js';
+import { vibrate } from './haptics.js';
+
+const VERSION = '0.4.1';
+document.getElementById('version').textContent = 'v' + VERSION;
+
+const canvas = document.getElementById('game');
+const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9ad6ff);
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.05);
+sun.position.set(8, 18, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40 });
+sun.shadow.camera.updateProjectionMatrix();
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
+const camScratch = new THREE.Vector3();
+
+// --- hole visual (disc + rim), resized each frame ---
+const holeGroup = new THREE.Group();
+const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x05060a }));
+disc.rotation.x = -Math.PI / 2; disc.position.y = 0.02; holeGroup.add(disc);
+const rim = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), new THREE.MeshBasicMaterial({ color: 0x161922 }));
+rim.rotation.x = -Math.PI / 2; rim.position.y = 0.03; holeGroup.add(rim);
+scene.add(holeGroup);
+
+const camTargetScratch = {};
+const capTfScratch = {};
+const capturesScratch = [];
+
+let ground, hole, objects, meshes, captures, steer = { sx: 0, sz: 0, mag: 0 };
+let currentDef, state = 'title';
+
+function disposeObject3D(obj) {
+  obj.traverse(c => {
+    if (c.geometry) c.geometry.dispose();
+    if (c.material) { Array.isArray(c.material) ? c.material.forEach(m => m.dispose()) : c.material.dispose(); }
+  });
+}
+
+function loadLevel(def) {
+  // clear previous — dispose GPU resources before removal
+  if (ground) { disposeObject3D(ground); scene.remove(ground); }
+  if (meshes) for (const m of meshes.values()) { disposeObject3D(m); scene.remove(m); }
+  ground = new THREE.Mesh(new THREE.PlaneGeometry(def.ground * 2, def.ground * 2),
+    new THREE.MeshStandardMaterial({ color: 0x7ec850, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+  hole = createHole(HOLE_START_RADIUS);
+  const placed = placeObjects(def); objects = placed.objects;
+  meshes = new Map(); captures = [];
+  for (const o of objects) {
+    const m = buildObjectMesh(THREE, o.type);
+    m.position.set(o.x, 0, o.z); m.rotation.y = o.rot; scene.add(m); meshes.set(o.id, m);
+  }
+  def._ground = def.ground;
+  currentDef = def;
+}
+
+const hud = new Hud(document.getElementById('hud'));
+hud.onPause(() => toLevelSelect());
+const menu = new Menu(document.getElementById('screens'));
+let saveData = await load();
+let timeLeft = 0;
+const audio = new Audio(); audio.setMuted(saveData.settings.muted);
+let lastTier = 1;
+
+attachInput(canvas, s => { steer = s; }, () => { steer = { sx: 0, sz: 0, mag: 0 }; });
+
+function applySkin() {
+  const sk = getSkin(saveData.skins.equipped);
+  disc.material.color.setHex(sk.disc);
+  rim.material.color.setHex(sk.rim);
+}
+
+function startLevel(def) {
+  currentDef = def; loadLevel(def); applySkin();
+  timeLeft = def.time; state = 'playing'; menu.hide();
+  hud.setGold(saveData.gold);
+  lastTier = 1;
+}
+
+async function buyGoldPack(packId) {
+  const pack = GOLD_PACKS.find(p => p.id === packId); if (!pack) return;
+  const sdk = window.PlaySDK;
+  if (sdk && !sdk.nbucks?.spend) return;
+  if (sdk?.nbucks?.spend) {
+    try {
+      await sdk.nbucks.spend({ amount: pack.nbucks, reason: 'gold_pack:' + pack.id });
+    } catch { return; } // user cancelled or insufficient NBucks
+  }
+  saveData = { ...saveData, gold: saveData.gold + pack.gold };
+  await save(saveData); hud.setGold(saveData.gold);
+  openShop();
+}
+
+function openShop() {
+  menu.showShop(saveData,
+    id => { saveData = buySkin(saveData, id); save(saveData); openShop(); },
+    id => { saveData = equipSkin(saveData, id); save(saveData); applySkin(); openShop(); },
+    buyGoldPack,
+    toLevelSelect);
+}
+
+function onToggle(key) {
+  saveData = { ...saveData, settings: { ...saveData.settings, [key]: !saveData.settings[key] } };
+  if (key === 'muted') audio.setMuted(saveData.settings.muted);
+  save(saveData); toLevelSelect();
+}
+
+function toLevelSelect() {
+  state = 'title';
+  menu.showLevelSelect(saveData, startLevel, openShop, onToggle);
+}
+
+function onWin() {
+  state = 'won';
+  audio.blip('win'); vibrate([20, 40, 20], saveData.settings.haptics);
+  const id = currentDef.id;
+  const stars = starsForTime(timeLeft, currentDef);
+  const firstClear = !(saveData.levels[id]?.stars);
+  const gold = goldForLevel(stars, firstClear);
+  saveData = mergeStars({ ...saveData, gold: saveData.gold + gold }, id, stars);
+  save(saveData);
+  hud.setGold(saveData.gold);
+  const idx = LEVELS.findIndex(l => l.id === id);
+  menu.showWin({
+    stars, gold, hasNext: idx < LEVELS.length - 1,
+    onNext: () => startLevel(LEVELS[idx + 1]),
+    onRetry: () => startLevel(currentDef),
+    onMenu: toLevelSelect,
+  });
+}
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, pr = Math.min(devicePixelRatio, 2);
+  if (canvas.width !== Math.floor(w * pr) || canvas.height !== Math.floor(h * pr)) {
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+}
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; resize();
+
+  if (state === 'playing') {
+    // movement (lerped velocity)
+    const speed = MOVE_SPEED_BASE + hole.radius * MOVE_SPEED_PER_R;
+    const tvx = steer.sx * steer.mag * speed, tvz = steer.sz * steer.mag * speed;
+    hole.vx += (tvx - hole.vx) * VEL_LERP; hole.vz += (tvz - hole.vz) * VEL_LERP;
+    hole.x += hole.vx * dt; hole.z += hole.vz * dt;
+    const lim = currentDef._ground - 0.5;
+    hole.x = Math.max(-lim, Math.min(lim, hole.x)); hole.z = Math.max(-lim, Math.min(lim, hole.z));
+
+    // growth (lerp radius toward target)
+    hole.radius += (hole.targetRadius - hole.radius) * GROW_LERP;
+    const t = holeTier(hole.radius); if (t > lastTier) { audio.blip('levelup'); vibrate(30, saveData.settings.haptics); lastTier = t; }
+
+    // captures: start new ones
+    for (const o of selectCaptures(hole, objects, capturesScratch)) {
+      o.alive = false; captures.push(startCapture(o, hole)); growHole(hole, o.growth);
+      audio.blip('swallow'); vibrate(12, saveData.settings.haptics);
+    }
+    // advance captures, update meshes
+    for (let i = captures.length - 1; i >= 0; i--) {
+      const c = captures[i]; const p = stepCapture(c, hole, dt);
+      const m = meshes.get(c.obj.id);
+      const tf = captureTransform(c, hole, p, capTfScratch);
+      m.position.set(tf.x, tf.y, tf.z); m.scale.setScalar(tf.scale); m.rotation.y = c.obj.rot + tf.spin;
+      if (p >= 1) { scene.remove(m); meshes.delete(c.obj.id); captures.splice(i, 1); }
+    }
+
+    // hole visual
+    holeGroup.position.set(hole.x, 0, hole.z); holeGroup.scale.setScalar(hole.radius);
+
+    // camera
+    applyCamera(camera, cameraTarget(hole.x, hole.z, hole.radius, camTargetScratch), 0.1, camScratch);
+
+    // HUD
+    timeLeft = Math.max(0, timeLeft - dt);
+    hud.setTimer(timeLeft);
+    const pct = clearedPct(objects);
+    hud.setPct(pct);
+    window.__hole = hole; window.__pct = pct;
+
+    renderer.render(scene, camera);
+
+    // win detection
+    if (pct >= 1) onWin();
+  }
+}
+requestAnimationFrame(frame);
+
+// Lifecycle: PlaySDK pause/resume + visibility
+if (window.PlaySDK) {
+  PlaySDK.onPause(() => { state === 'playing' && (state = 'paused'); if (audio.ctx) audio.ctx.suspend(); });
+  PlaySDK.onResume(() => { if (state === 'paused') state = 'playing'; last = performance.now(); });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && audio.ctx) audio.ctx.suspend(); });
+
+// Boot
+if (window.PlaySDK?.screenshotMode) startLevel(LEVELS[0]);
+else menu.showTitle(toLevelSelect);
