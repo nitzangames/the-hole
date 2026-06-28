@@ -8,8 +8,12 @@ import { attachInput } from './input.js';
 import { cameraTarget, applyCamera } from './camera.js';
 import { startCapture, stepCapture, captureTransform } from './swallow.js';
 import { Hud } from './hud.js';
+import { Menu } from './menu.js';
+import { load, save } from './save.js';
+import { starsForTime, goldForLevel, mergeStars } from './progression.js';
+import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
 
-const VERSION = '0.2.3';
+const VERSION = '0.3.0';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -43,6 +47,7 @@ const capTfScratch = {};
 const capturesScratch = [];
 
 let ground, hole, objects, total, meshes, captures, steer = { sx: 0, sz: 0, mag: 0 };
+let currentDef, state = 'title';
 
 function loadLevel(def) {
   // clear previous
@@ -63,13 +68,54 @@ function loadLevel(def) {
   currentDef = def;
 }
 
-let currentDef = LEVELS[0];
-loadLevel(currentDef);
-
 const hud = new Hud(document.getElementById('hud'));
-let timeLeft = currentDef.time;
+const menu = new Menu(document.getElementById('screens'));
+let saveData = await load();
+let timeLeft = 0;
 
 attachInput(canvas, s => { steer = s; }, () => { steer = { sx: 0, sz: 0, mag: 0 }; });
+
+function applySkin() {
+  const sk = getSkin(saveData.skins.equipped);
+  disc.material.color.setHex(sk.disc);
+  rim.material.color.setHex(sk.rim);
+}
+
+function startLevel(def) {
+  currentDef = def; loadLevel(def); applySkin();
+  timeLeft = def.time; state = 'playing'; menu.hide();
+  hud.setGold(saveData.gold);
+}
+
+function openShop() {
+  menu.showShop(saveData,
+    id => { saveData = buySkin(saveData, id); save(saveData); openShop(); },
+    id => { saveData = equipSkin(saveData, id); save(saveData); applySkin(); openShop(); },
+    toLevelSelect);
+}
+
+function toLevelSelect() {
+  state = 'title';
+  menu.showLevelSelect(saveData, startLevel, openShop);
+}
+
+function onWin() {
+  state = 'won';
+  const id = currentDef.id;
+  const stars = starsForTime(timeLeft, currentDef);
+  const firstClear = !(saveData.levels[id]?.stars);
+  const gold = goldForLevel(stars, firstClear);
+  saveData = mergeStars({ ...saveData, gold: saveData.gold + gold }, id, stars);
+  save(saveData);
+  hud.setGold(saveData.gold);
+  const idx = LEVELS.findIndex(l => l.id === id);
+  menu.showWin({
+    stars, gold, hasNext: idx < LEVELS.length - 1,
+    onNext: () => startLevel(LEVELS[idx + 1]),
+    onRetry: () => startLevel(currentDef),
+    onMenu: toLevelSelect,
+  });
+}
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight, pr = Math.min(devicePixelRatio, 2);
@@ -83,44 +129,52 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; resize();
 
-  // movement (lerped velocity)
-  const speed = MOVE_SPEED_BASE + hole.radius * MOVE_SPEED_PER_R;
-  const tvx = steer.sx * steer.mag * speed, tvz = steer.sz * steer.mag * speed;
-  hole.vx += (tvx - hole.vx) * VEL_LERP; hole.vz += (tvz - hole.vz) * VEL_LERP;
-  hole.x += hole.vx * dt; hole.z += hole.vz * dt;
-  const lim = currentDef._ground - 0.5;
-  hole.x = Math.max(-lim, Math.min(lim, hole.x)); hole.z = Math.max(-lim, Math.min(lim, hole.z));
+  if (state === 'playing') {
+    // movement (lerped velocity)
+    const speed = MOVE_SPEED_BASE + hole.radius * MOVE_SPEED_PER_R;
+    const tvx = steer.sx * steer.mag * speed, tvz = steer.sz * steer.mag * speed;
+    hole.vx += (tvx - hole.vx) * VEL_LERP; hole.vz += (tvz - hole.vz) * VEL_LERP;
+    hole.x += hole.vx * dt; hole.z += hole.vz * dt;
+    const lim = currentDef._ground - 0.5;
+    hole.x = Math.max(-lim, Math.min(lim, hole.x)); hole.z = Math.max(-lim, Math.min(lim, hole.z));
 
-  // growth (lerp radius toward target)
-  hole.radius += (hole.targetRadius - hole.radius) * GROW_LERP;
+    // growth (lerp radius toward target)
+    hole.radius += (hole.targetRadius - hole.radius) * GROW_LERP;
 
-  // captures: start new ones
-  for (const o of selectCaptures(hole, objects, capturesScratch)) {
-    o.alive = false; captures.push(startCapture(o, hole)); growHole(hole, o.growth);
+    // captures: start new ones
+    for (const o of selectCaptures(hole, objects, capturesScratch)) {
+      o.alive = false; captures.push(startCapture(o, hole)); growHole(hole, o.growth);
+    }
+    // advance captures, update meshes
+    for (let i = captures.length - 1; i >= 0; i--) {
+      const c = captures[i]; const p = stepCapture(c, hole, dt);
+      const m = meshes.get(c.obj.id);
+      const tf = captureTransform(c, hole, p, capTfScratch);
+      m.position.set(tf.x, tf.y, tf.z); m.scale.setScalar(tf.scale); m.rotation.y = c.obj.rot + tf.spin;
+      if (p >= 1) { scene.remove(m); meshes.delete(c.obj.id); captures.splice(i, 1); }
+    }
+
+    // hole visual
+    holeGroup.position.set(hole.x, 0, hole.z); holeGroup.scale.setScalar(hole.radius);
+
+    // camera
+    applyCamera(camera, cameraTarget(hole.x, hole.z, hole.radius, camTargetScratch), 0.1, camScratch);
+
+    // HUD
+    timeLeft = Math.max(0, timeLeft - dt);
+    hud.setTimer(timeLeft);
+    const pct = clearedPct(objects);
+    hud.setPct(pct);
+    window.__hole = hole; window.__pct = pct;
+
+    renderer.render(scene, camera);
+
+    // win detection
+    if (pct >= 1) onWin();
   }
-  // advance captures, update meshes
-  for (let i = captures.length - 1; i >= 0; i--) {
-    const c = captures[i]; const p = stepCapture(c, hole, dt);
-    const m = meshes.get(c.obj.id);
-    const tf = captureTransform(c, hole, p, capTfScratch);
-    m.position.set(tf.x, tf.y, tf.z); m.scale.setScalar(tf.scale); m.rotation.y = c.obj.rot + tf.spin;
-    if (p >= 1) { scene.remove(m); meshes.delete(c.obj.id); captures.splice(i, 1); }
-  }
-
-  // hole visual
-  holeGroup.position.set(hole.x, 0, hole.z); holeGroup.scale.setScalar(hole.radius);
-
-  // camera
-  applyCamera(camera, cameraTarget(hole.x, hole.z, hole.radius, camTargetScratch), 0.1, camScratch);
-
-  // HUD
-  timeLeft = Math.max(0, timeLeft - dt);
-  hud.setTimer(timeLeft);
-  hud.setPct(window.__pct);
-
-  renderer.render(scene, camera);
-
-  // expose for debugging / tests-in-browser
-  window.__hole = hole; window.__pct = clearedPct(objects);
 }
 requestAnimationFrame(frame);
+
+// Boot
+if (window.PlaySDK?.screenshotMode) startLevel(LEVELS[0]);
+else menu.showTitle(toLevelSelect);
