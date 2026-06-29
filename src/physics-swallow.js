@@ -22,7 +22,8 @@ export const CARRY = 0.12;          // how strongly the moving hole drags object
 const GROUND_N = 16;
 const GROUND_DEPTH = 70;   // radial length (covers the map outward from the rim)
 const GROUND_WIDTH = 32;   // tangential width (tiles the ring with no gaps)
-const GROUND_THICK = 2;    // top sits at y = 0
+const GROUND_THICK = 0.5;  // THIN shelf: top at y=0, tiny vertical face so objects
+                           // only get vertical support (no sideways shove as it moves)
 
 export function createSwallowWorld() {
   const world = new World({ gravity: new Vec3(0, -12, 0), fixedDt: 1 / 120 });
