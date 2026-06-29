@@ -33,12 +33,18 @@ export function startSwallow(world, obj, pivot, hole) {
     restitution: 0.12,
     friction: 0.7,
   });
-  // a little tumble + a gentle lurch toward the hole centre to start the tip-in
-  body.angularVelocity.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
-  // start with a gentle lurch toward the hole centre PLUS the hole's own momentum,
-  // so swallowing while moving flings the object forward (carried by the hole).
+  // Tip the object's top toward the hole so it rotates and tumbles in over the edge
+  // (axis perpendicular to the toward-hole direction), instead of dropping flat or
+  // sitting sliced. Overhanging objects get a stronger inward snap so they pull into
+  // the opening before they'd sink behind the ground. Plus the hole's own momentum.
   const dx = hole.x - obj.x, dz = hole.z - obj.z, d = Math.hypot(dx, dz) || 1e-6;
-  body.velocity.set((dx / d) * 0.8 + (hole.vx || 0), -0.4, (dz / d) * 0.8 + (hole.vz || 0));
+  const hx = dx / d, hz = dz / d;
+  const overhang = Math.max(0, d - hole.radius);
+  const inward = 1.2 + overhang * 3.5;
+  const tip = 4.5;
+  const rnd = () => (Math.random() - 0.5) * 1.5;
+  body.angularVelocity.set(hz * tip + rnd(), rnd(), -hx * tip + rnd());
+  body.velocity.set(hx * inward + (hole.vx || 0), -0.2, hz * inward + (hole.vz || 0));
   body.userData = { mesh: pivot };
   world.addBody(body);
   return { body, mesh: pivot, age: 0 };
