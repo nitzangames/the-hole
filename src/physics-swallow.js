@@ -12,8 +12,9 @@ export { drainImpulse };
 export const DESPAWN_Y = -45;       // let things fall a long way before cleanup
 export const MAX_AGE = 7;           // hard backstop so bodies can't accumulate forever
 export const FUNNEL_TOP = -4;       // only funnel toward centre while near the mouth
-export const DRAIN_STRENGTH = 12;   // horizontal pull toward the hole axis
-export const CARRY = 0.14;          // how strongly the moving hole drags objects along
+export const DRAIN_STRENGTH = 7;    // gentle horizontal pull toward the hole axis
+export const CARRY = 0.12;          // how strongly the moving hole drags objects along
+export const SUPPORT_H = 1.0;       // thickness of the per-object rim lip collider
 
 export function createSwallowWorld() {
   // No ground plane — captured bodies fall freely through the map. Gentle gravity so
@@ -30,24 +31,29 @@ export function startSwallow(world, obj, pivot, hole) {
     shape: new Box(fp * 1.4, fp * 1.6, fp * 1.4),
     position: { x: obj.x, y: cy, z: obj.z },
     mass: Math.max(0.4, fp * fp * 3), // heavier big things shove lighter ones
-    restitution: 0.12,
-    friction: 0.7,
+    restitution: 0.04,
+    friction: 0.55,
   });
-  // Tip the object's top toward the hole so it rotates and tumbles in over the edge
-  // (axis perpendicular to the toward-hole direction), instead of dropping flat or
-  // sitting sliced. Overhanging objects get a stronger inward snap so they pull into
-  // the opening before they'd sink behind the ground. Plus the hole's own momentum.
-  const dx = hole.x - obj.x, dz = hole.z - obj.z, d = Math.hypot(dx, dz) || 1e-6;
-  const hx = dx / d, hz = dz / d;
-  const overhang = Math.max(0, d - hole.radius);
-  const inward = 1.2 + overhang * 3.5;
-  const tip = 4.5;
-  const rnd = () => (Math.random() - 0.5) * 1.5;
-  body.angularVelocity.set(hz * tip + rnd(), rnd(), -hx * tip + rnd());
-  body.velocity.set(hx * inward + (hole.vx || 0), -0.2, hz * inward + (hole.vz || 0));
+  // small tumble + inherit the hole's momentum (forward fling while moving); the
+  // actual tip-in is done by physics teetering over the rim lip below.
+  const rnd = () => (Math.random() - 0.5) * 1.2;
+  body.angularVelocity.set(rnd(), rnd(), rnd());
+  body.velocity.set(hole.vx || 0, -0.1, hole.vz || 0);
   body.userData = { mesh: pivot };
   world.addBody(body);
-  return { body, mesh: pivot, age: 0 };
+
+  // Static rim lip under the object's OUTER half: its inner half overhangs the hole,
+  // so the rigidbody physically teeters and TIPS in over this edge (true balancing).
+  const dx = obj.x - hole.x, dz = obj.z - hole.z, d = Math.hypot(dx, dz) || 1e-6;
+  const ox = dx / d, oz = dz / d;
+  const s = Math.max(0.9, fp * 1.2);
+  const support = new Body({
+    shape: new Box(s, SUPPORT_H, s), isStatic: true,
+    position: { x: obj.x + ox * fp * 0.55, y: -SUPPORT_H / 2, z: obj.z + oz * fp * 0.55 },
+  });
+  world.addBody(support);
+
+  return { body, mesh: pivot, support, age: 0 };
 }
 
 // Advance the simulation one frame. Near the mouth we funnel objects toward the
@@ -67,6 +73,8 @@ export function stepSwallow(world, records, hole, dt) {
       v.x += ((hole.vx || 0) - v.x) * CARRY;
       v.z += ((hole.vz || 0) - v.z) * CARRY;
     }
+    // once it has tipped past the lip, retire the support so it can't snag others
+    if (r.support && p.y < -0.4) { world.removeBody(r.support); r.support = null; }
     r.age += dt;
   }
   world.step(dt);
@@ -75,14 +83,16 @@ export function stepSwallow(world, records, hole, dt) {
     const r = records[i];
     syncMesh(r.body, r.mesh);
     if (r.body.position.y < DESPAWN_Y || r.age > MAX_AGE) {
-      world.removeBody(r.body); dead.push(r); records.splice(i, 1);
+      world.removeBody(r.body);
+      if (r.support) world.removeBody(r.support);
+      dead.push(r); records.splice(i, 1);
     }
   }
   return dead;
 }
 
-// Remove all in-flight bodies (e.g. on level change). Caller disposes the meshes.
+// Remove all in-flight bodies + their rim lips (e.g. on level change).
 export function clearSwallows(world, records) {
-  for (const r of records) world.removeBody(r.body);
+  for (const r of records) { world.removeBody(r.body); if (r.support) world.removeBody(r.support); }
   records.length = 0;
 }
