@@ -13,6 +13,7 @@ export const DESPAWN_Y = -45;       // let things fall a long way before cleanup
 export const MAX_AGE = 7;           // hard backstop so bodies can't accumulate forever
 export const FUNNEL_TOP = -4;       // only funnel toward centre while near the mouth
 export const DRAIN_STRENGTH = 12;   // horizontal pull toward the hole axis
+export const CARRY = 0.14;          // how strongly the moving hole drags objects along
 
 export function createSwallowWorld() {
   // No ground plane — captured bodies fall freely through the map. Gentle gravity so
@@ -34,8 +35,10 @@ export function startSwallow(world, obj, pivot, hole) {
   });
   // a little tumble + a gentle lurch toward the hole centre to start the tip-in
   body.angularVelocity.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
+  // start with a gentle lurch toward the hole centre PLUS the hole's own momentum,
+  // so swallowing while moving flings the object forward (carried by the hole).
   const dx = hole.x - obj.x, dz = hole.z - obj.z, d = Math.hypot(dx, dz) || 1e-6;
-  body.velocity.set((dx / d) * 1.0, -0.4, (dz / d) * 1.0);
+  body.velocity.set((dx / d) * 0.8 + (hole.vx || 0), -0.4, (dz / d) * 0.8 + (hole.vz || 0));
   body.userData = { mesh: pivot };
   world.addBody(body);
   return { body, mesh: pivot, age: 0 };
@@ -51,7 +54,12 @@ export function stepSwallow(world, records, hole, dt) {
     if (p.y > FUNNEL_TOP) {
       // horizontal-only pull toward the hole axis (gravity does the falling)
       const imp = drainImpulse(p.x, p.y, p.z, hole.x, p.y, hole.z, DRAIN_STRENGTH * dt);
-      r.body.velocity.x += imp.x; r.body.velocity.z += imp.z;
+      const v = r.body.velocity;
+      v.x += imp.x; v.z += imp.z;
+      // carry: drag objects near the mouth along with the moving hole, so they keep
+      // forward momentum (and fling forward as they drop past the lip).
+      v.x += ((hole.vx || 0) - v.x) * CARRY;
+      v.z += ((hole.vz || 0) - v.z) * CARRY;
     }
     r.age += dt;
   }

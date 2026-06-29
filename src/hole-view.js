@@ -36,8 +36,7 @@ function makeWallTexture(topColor, botColor) {
   x.fillStyle = g; x.fillRect(0, 0, 4, 64);
   const t = new THREE.CanvasTexture(c); t.needsUpdate = true; return t;
 }
-const lighten = (hex, t) => new THREE.Color(hex).lerp(new THREE.Color(0xffffff), t);
-const darken  = (hex, t) => new THREE.Color(hex).lerp(new THREE.Color(0x000000), t);
+const darken = (hex, t) => new THREE.Color(hex).lerp(new THREE.Color(0x000000), t);
 
 export function createHoleView() {
   const group = new THREE.Group();
@@ -76,7 +75,9 @@ export function createHoleView() {
     rim.scale.set(r, r, 1);
   }
   function setSkin(discHex, rimHex) {
-    const top = lighten(discHex, 0.30), bot = darken(discHex, 0.45);
+    // Top of the shaft is the exact void colour (= sky for the default skin) so it
+    // blends seamlessly into the background; only a slight darkening for depth.
+    const top = new THREE.Color(discHex), bot = darken(discHex, 0.18);
     const tex = makeWallTexture(top, bot);
     if (wallMat.map) wallMat.map.dispose();
     wallMat.map = tex; wallMat.color.setHex(0xffffff); wallMat.needsUpdate = true;
