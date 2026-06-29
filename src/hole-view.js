@@ -2,17 +2,15 @@ import * as THREE from 'three';
 
 // A real "hole in the floor" via the stencil buffer:
 //   1. a mask disc marks the hole region in the stencil buffer (no color/depth),
-//   2. the ground is drawn everywhere EXCEPT that region (stencil punch),
-//   3. a recessed pit (walls + bottom) is drawn only inside the region.
-// Falling objects need no stencil: above ground they show normally; below ground
-// the opaque ground occludes them everywhere except the hole, so you SEE them drop
-// through the opening and tumble down the pit.
+//   2. the ground is drawn everywhere EXCEPT that region (stencil punch).
+// Nothing is drawn inside the hole, so the scene's sky background shows straight
+// through it — a flat window to the sky, no deep pit. Falling objects use no
+// stencil: above ground they show normally; below ground the opaque ground occludes
+// them everywhere except the hole, so you still SEE them drop through against the sky.
 //
 // The VISIBLE opening (rim inner edge) is a touch SMALLER than the gameplay catch
 // radius, so any object that reaches the visible edge is already being swallowed —
-// nothing ever sits inside the opening un-eaten. The pit is an unlit blue gradient
-// so it reads like sky/void showing through the ground.
-const PIT_DEPTH = 7;   // deep open shaft — objects fall all the way down through it
+// nothing ever sits inside the opening un-eaten.
 const REF = 1;
 const RIM_INNER = 0.82; // visible opening as a fraction of the hole radius
 const RIM_OUTER = 1.05; // overhangs the stencil punch so there's no seam
@@ -26,22 +24,11 @@ export function applyGroundStencil(material) {
   material.stencilZPass = THREE.KeepStencilOp;
 }
 
-// Vertical gradient texture (top = light at rim, bottom = dark deep) for the pit walls.
-function makeWallTexture(topColor, botColor) {
-  const c = document.createElement('canvas'); c.width = 4; c.height = 64;
-  const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, 64);
-  g.addColorStop(0, '#' + topColor.getHexString());
-  g.addColorStop(1, '#' + botColor.getHexString());
-  x.fillStyle = g; x.fillRect(0, 0, 4, 64);
-  const t = new THREE.CanvasTexture(c); t.needsUpdate = true; return t;
-}
-const darken = (hex, t) => new THREE.Color(hex).lerp(new THREE.Color(0x000000), t);
-
 export function createHoleView() {
   const group = new THREE.Group();
 
-  // 1) stencil mask — writes REF into the hole disc (no color, no depth).
+  // 1) stencil mask — writes REF into the hole disc (no color, no depth) so the
+  //    ground is punched out there and the sky background shows through.
   const mask = new THREE.Mesh(
     new THREE.CircleGeometry(1, 64),
     new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false }));
@@ -52,16 +39,7 @@ export function createHoleView() {
   mask.rotation.x = -Math.PI / 2; mask.position.y = 0.02; mask.renderOrder = 1;
   group.add(mask);
 
-  // 2) pit walls — unlit blue gradient (sky showing through), only inside the hole.
-  // Open-ended (no bottom cap) and tapering, so you can see straight down the shaft
-  // and watch objects fall all the way through into the sky below the map.
-  const wallMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
-  Object.assign(wallMat, { stencilWrite: true, stencilRef: REF, stencilFunc: THREE.EqualStencilFunc });
-  const walls = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.3, PIT_DEPTH, 64, 1, true), wallMat);
-  walls.position.y = -PIT_DEPTH / 2; walls.renderOrder = 3;
-  group.add(walls);
-
-  // 3) surface rim ring — frames the opening; inner edge < hole radius (see note above).
+  // 2) surface rim ring — frames the opening; inner edge < hole radius (see note above).
   const rim = new THREE.Mesh(new THREE.RingGeometry(RIM_INNER, RIM_OUTER, 64),
     new THREE.MeshBasicMaterial({ color: 0x123 }));
   rim.rotation.x = -Math.PI / 2; rim.position.y = 0.012; rim.renderOrder = 4;
@@ -71,16 +49,10 @@ export function createHoleView() {
     group.position.set(hole.x, 0, hole.z);
     const r = hole.radius;
     mask.scale.set(r, r, 1);
-    walls.scale.set(r, 1, r);
     rim.scale.set(r, r, 1);
   }
+  // The interior is the sky background, so skins only tint the rim now.
   function setSkin(discHex, rimHex) {
-    // Top of the shaft is the exact void colour (= sky for the default skin) so it
-    // blends seamlessly into the background; only a slight darkening for depth.
-    const top = new THREE.Color(discHex), bot = darken(discHex, 0.18);
-    const tex = makeWallTexture(top, bot);
-    if (wallMat.map) wallMat.map.dispose();
-    wallMat.map = tex; wallMat.color.setHex(0xffffff); wallMat.needsUpdate = true;
     rim.material.color.setHex(rimHex);
   }
 
