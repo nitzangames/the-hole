@@ -1,9 +1,10 @@
-// Real-physics swallow: a captured object becomes a dynamic rigidbody that falls,
-// tumbles, and collides with the other captured objects while a "drain" force pulls
-// it toward a sink point under the hole. physics3d has no concave/hole collider, so
-// the world has NO ground plane — captured bodies simply fall (and the black hole
-// disc + green ground occlude them, reading as "falling in"). Only in-flight
-// captured objects are simulated, so cost stays bounded.
+// Real-physics swallow. The world has a static "ground with a hole": a ring of
+// static collider wedges that follows + scales with the hole so there is solid
+// ground EVERYWHERE except a disc (the hole). Captured objects are dynamic
+// rigidbodies that rest on this ground and physically teeter + TIP into the hole
+// over its edge — and because the ground covers everything outside the hole, they
+// can never be shoved through the floor; they only ever fall through the hole.
+// physics3d has no concave collider, so the wedge ring is the stand-in for it.
 import { World, Body, Box, Vec3, syncMesh } from 'physics3d';
 import { drainImpulse } from './drain.js';
 
@@ -14,12 +15,41 @@ export const MAX_AGE = 7;           // hard backstop so bodies can't accumulate 
 export const FUNNEL_TOP = -4;       // only funnel toward centre while near the mouth
 export const DRAIN_STRENGTH = 7;    // gentle horizontal pull toward the hole axis
 export const CARRY = 0.12;          // how strongly the moving hole drags objects along
-export const SUPPORT_H = 1.0;       // thickness of the per-object rim lip collider
+
+// Ground ring: N wedges, each a long box whose inner face sits at the hole radius
+// and extends outward far enough to cover the whole map (so nothing falls through
+// the green). Heavy overlap near the centre is fine; the uncovered disc is the hole.
+const GROUND_N = 16;
+const GROUND_DEPTH = 70;   // radial length (covers the map outward from the rim)
+const GROUND_WIDTH = 32;   // tangential width (tiles the ring with no gaps)
+const GROUND_THICK = 2;    // top sits at y = 0
 
 export function createSwallowWorld() {
-  // No ground plane — captured bodies fall freely through the map. Gentle gravity so
-  // the tip-in is visible, then they keep accelerating down for a long, visible drop.
-  return new World({ gravity: new Vec3(0, -12, 0), fixedDt: 1 / 120 });
+  const world = new World({ gravity: new Vec3(0, -12, 0), fixedDt: 1 / 120 });
+  const wedges = [];
+  for (let i = 0; i < GROUND_N; i++) {
+    const w = new Body({
+      shape: new Box(GROUND_WIDTH, GROUND_THICK, GROUND_DEPTH),
+      isStatic: true, friction: 0.6,
+      position: { x: 0, y: -GROUND_THICK / 2, z: 0 },
+    });
+    world.addBody(w); wedges.push(w);
+  }
+  world._wedges = wedges;
+  return world;
+}
+
+// Reposition the ring so its inner edge tracks the hole rim (called each frame).
+export function updateGround(world, hole) {
+  const wedges = world._wedges; if (!wedges) return;
+  const R = hole.radius + GROUND_DEPTH / 2; // box centre: inner face lands at hole.radius
+  for (let i = 0; i < wedges.length; i++) {
+    const th = (i / GROUND_N) * Math.PI * 2;
+    wedges[i].setPosition(hole.x + Math.cos(th) * R, -GROUND_THICK / 2, hole.z + Math.sin(th) * R);
+    // rotate about Y so the box's long (local Z) axis points radially outward
+    const phi = Math.PI / 2 - th;
+    wedges[i].setQuaternion(0, Math.sin(phi / 2), 0, Math.cos(phi / 2));
+  }
 }
 
 // `pivot` is a THREE.Group centred on the object's visual middle (so it tumbles
@@ -35,46 +65,30 @@ export function startSwallow(world, obj, pivot, hole) {
     friction: 0.55,
   });
   // small tumble + inherit the hole's momentum (forward fling while moving); the
-  // actual tip-in is done by physics teetering over the rim lip below.
-  const rnd = () => (Math.random() - 0.5) * 1.2;
+  // tip-in itself is done by physics — the body rests on the ground ring and
+  // teeters over the rim as its inner half overhangs the hole.
+  const rnd = () => (Math.random() - 0.5) * 1.0;
   body.angularVelocity.set(rnd(), rnd(), rnd());
   body.velocity.set(hole.vx || 0, -0.1, hole.vz || 0);
   body.userData = { mesh: pivot };
   world.addBody(body);
-
-  // Static rim lip under the object's OUTER half: its inner half overhangs the hole,
-  // so the rigidbody physically teeters and TIPS in over this edge (true balancing).
-  const dx = obj.x - hole.x, dz = obj.z - hole.z, d = Math.hypot(dx, dz) || 1e-6;
-  const ox = dx / d, oz = dz / d;
-  const s = Math.max(0.9, fp * 1.2);
-  const support = new Body({
-    shape: new Box(s, SUPPORT_H, s), isStatic: true,
-    position: { x: obj.x + ox * fp * 0.55, y: -SUPPORT_H / 2, z: obj.z + oz * fp * 0.55 },
-  });
-  world.addBody(support);
-
-  return { body, mesh: pivot, support, age: 0 };
+  return { body, mesh: pivot, age: 0 };
 }
 
-// Advance the simulation one frame. Near the mouth we funnel objects toward the
-// hole's vertical axis (so they go down the shaft, not into the walls); once past
-// FUNNEL_TOP they free-fall straight down under gravity — all the way through the
-// map until they pass DESPAWN_Y (or hit MAX_AGE). Returns records to dispose.
+// Advance one frame: keep the ground ring on the hole, funnel objects toward the
+// rim near the mouth, step, then free-fall straight down through the hole until
+// DESPAWN_Y (or MAX_AGE). Returns records to dispose.
 export function stepSwallow(world, records, hole, dt) {
+  updateGround(world, hole);
   for (const r of records) {
     const p = r.body.position;
     if (p.y > FUNNEL_TOP) {
-      // horizontal-only pull toward the hole axis (gravity does the falling)
       const imp = drainImpulse(p.x, p.y, p.z, hole.x, p.y, hole.z, DRAIN_STRENGTH * dt);
       const v = r.body.velocity;
       v.x += imp.x; v.z += imp.z;
-      // carry: drag objects near the mouth along with the moving hole, so they keep
-      // forward momentum (and fling forward as they drop past the lip).
       v.x += ((hole.vx || 0) - v.x) * CARRY;
       v.z += ((hole.vz || 0) - v.z) * CARRY;
     }
-    // once it has tipped past the lip, retire the support so it can't snag others
-    if (r.support && p.y < -0.4) { world.removeBody(r.support); r.support = null; }
     r.age += dt;
   }
   world.step(dt);
@@ -83,16 +97,14 @@ export function stepSwallow(world, records, hole, dt) {
     const r = records[i];
     syncMesh(r.body, r.mesh);
     if (r.body.position.y < DESPAWN_Y || r.age > MAX_AGE) {
-      world.removeBody(r.body);
-      if (r.support) world.removeBody(r.support);
-      dead.push(r); records.splice(i, 1);
+      world.removeBody(r.body); dead.push(r); records.splice(i, 1);
     }
   }
   return dead;
 }
 
-// Remove all in-flight bodies + their rim lips (e.g. on level change).
+// Remove all in-flight bodies (e.g. on level change). The ground ring persists.
 export function clearSwallows(world, records) {
-  for (const r of records) { world.removeBody(r.body); if (r.support) world.removeBody(r.support); }
+  for (const r of records) world.removeBody(r.body);
   records.length = 0;
 }
