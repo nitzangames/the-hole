@@ -12,8 +12,8 @@ import * as THREE from 'three';
 // radius, so any object that reaches the visible edge is already being swallowed —
 // nothing ever sits inside the opening un-eaten.
 const REF = 1;
-const RIM_INNER = 0.82; // visible opening as a fraction of the hole radius
-const RIM_OUTER = 1.05; // overhangs the stencil punch so there's no seam
+const RIM_INNER = 0.97; // visible opening ~ the hole radius (thin outline)
+const RIM_OUTER = 1.03; // thin ring that still overhangs the stencil punch (no seam)
 
 export function applyGroundStencil(material) {
   material.stencilWrite = true;
