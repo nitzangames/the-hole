@@ -22,8 +22,10 @@ export const CARRY = 0.12;          // how strongly the moving hole drags object
 const GROUND_N = 16;
 const GROUND_DEPTH = 70;   // radial length (covers the map outward from the rim)
 const GROUND_WIDTH = 32;   // tangential width (tiles the ring with no gaps)
-const GROUND_THICK = 0.5;  // THIN shelf: top at y=0, tiny vertical face so objects
-                           // only get vertical support (no sideways shove as it moves)
+const GROUND_THICK = 0.2;  // VERY thin shelf: top at y=0, negligible vertical face so the
+                           // moving ground only gives vertical support (no sideways shove)
+const GROUND_GROUP = 0x0002;
+const OBJ_GROUP = 0x0001;
 
 export function createSwallowWorld() {
   const world = new World({ gravity: new Vec3(0, -12, 0), fixedDt: 1 / 120 });
@@ -33,6 +35,7 @@ export function createSwallowWorld() {
       shape: new Box(GROUND_WIDTH, GROUND_THICK, GROUND_DEPTH),
       isStatic: true, friction: 0.6,
       position: { x: 0, y: -GROUND_THICK / 2, z: 0 },
+      collisionGroup: GROUND_GROUP, collisionMask: OBJ_GROUP, // ground collides with objects only
     });
     world.addBody(w); wedges.push(w);
   }
@@ -40,9 +43,13 @@ export function createSwallowWorld() {
   return world;
 }
 
-// Reposition the ring so its inner edge tracks the hole rim (called each frame).
+// Reposition the ring so its inner edge tracks the hole rim. Skips work when the
+// hole hasn't moved (so a stationary hole never nudges resting objects).
 export function updateGround(world, hole) {
   const wedges = world._wedges; if (!wedges) return;
+  const s = world._groundState || (world._groundState = { x: NaN, z: NaN, r: NaN });
+  if (Math.abs(s.x - hole.x) < 1e-3 && Math.abs(s.z - hole.z) < 1e-3 && Math.abs(s.r - hole.radius) < 1e-3) return;
+  s.x = hole.x; s.z = hole.z; s.r = hole.radius;
   const R = hole.radius + GROUND_DEPTH / 2; // box centre: inner face lands at hole.radius
   for (let i = 0; i < wedges.length; i++) {
     const th = (i / GROUND_N) * Math.PI * 2;
@@ -61,9 +68,12 @@ export function startSwallow(world, obj, pivot, hole) {
   const body = new Body({
     shape: new Box(fp * 1.4, fp * 1.6, fp * 1.4),
     position: { x: obj.x, y: cy, z: obj.z },
-    mass: Math.max(0.4, fp * fp * 3), // heavier big things shove lighter ones
+    mass: Math.max(0.4, fp * fp * 3),
     restitution: 0.04,
     friction: 0.55,
+    // collide with the GROUND only, not other captured objects — so the hole can't
+    // shove a whole cluster apart; they just rest/tip/fall independently.
+    collisionGroup: OBJ_GROUP, collisionMask: GROUND_GROUP,
   });
   // small tumble + inherit the hole's momentum (forward fling while moving); the
   // tip-in itself is done by physics — the body rests on the ground ring and
