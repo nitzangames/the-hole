@@ -8,6 +8,7 @@ import { attachInput } from './input.js';
 import { cameraTarget, applyCamera } from './camera.js';
 import { createSwallowWorld, startSwallow, stepSwallow, clearSwallows } from './physics-swallow.js';
 import { createHoleView, applyGroundStencil } from './hole-view.js';
+import { makeCityGroundTexture } from './ground-texture.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { load, save } from './save.js';
@@ -16,7 +17,7 @@ import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
 import { Audio } from './audio.js';
 import { vibrate } from './haptics.js';
 
-const VERSION = '0.10.1';
+const VERSION = '0.11.0';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -59,10 +60,12 @@ function disposeObject3D(obj) {
 
 function loadLevel(def) {
   // clear previous — dispose GPU resources before removal
-  if (ground) { disposeObject3D(ground); scene.remove(ground); }
+  if (ground) { if (ground.material.map) ground.material.map.dispose(); disposeObject3D(ground); scene.remove(ground); }
   if (meshes) for (const m of meshes.values()) { disposeObject3D(m); scene.remove(m); }
   if (captures) { for (const r of captures) { disposeObject3D(r.mesh); scene.remove(r.mesh); } clearSwallows(swallowWorld, captures); }
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0x7ec850, roughness: 1 });
+  const groundMat = new THREE.MeshStandardMaterial({ roughness: 1 });
+  if (def.layout === 'city') groundMat.map = makeCityGroundTexture(def.ground); // roads + sidewalks
+  else groundMat.color.setHex(0x7ec850);                                        // plain grass
   applyGroundStencil(groundMat); // skip drawing the ground inside the hole region
   ground = new THREE.Mesh(new THREE.PlaneGeometry(def.ground * 2, def.ground * 2), groundMat);
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = 2; scene.add(ground);
