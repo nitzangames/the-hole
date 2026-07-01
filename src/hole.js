@@ -26,7 +26,9 @@ export function growHole(hole, growthArea) {
 // holeTier no longer gates swallowing — it only drives the "level-up" audio cue
 // as the hole crosses size milestones.
 export function canSwallow(hole, obj) {
-  if (hole.radius < obj.footprint) return false;
+  // size gate uses obj.swallow (trunk size for trees), falling back to footprint
+  const sw = obj.swallow != null ? obj.swallow : obj.footprint;
+  if (hole.radius < sw) return false;
   const dx = obj.x - hole.x, dz = obj.z - hole.z;
   // Become dynamic only when the object's CENTRE is over the hole, so it drops
   // straight down through the opening (nothing beneath it) — never pushed.

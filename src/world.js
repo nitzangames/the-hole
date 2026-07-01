@@ -5,7 +5,11 @@ import { START_EXCLUSION } from './constants.js';
 
 function makeObject(id, type, x, z, rot) {
   const m = OBJECT_TYPES[type];
-  return { id, type, x, z, rot, tier: m.tier, footprint: m.footprint, growth: m.growth, alive: true };
+  return {
+    id, type, x, z, rot, tier: m.tier, footprint: m.footprint,
+    swallow: m.swallow != null ? m.swallow : m.footprint, // trunk size for trees
+    growth: m.growth, alive: true,
+  };
 }
 
 export function placeObjects(def) {
