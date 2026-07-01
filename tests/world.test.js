@@ -14,7 +14,7 @@ test('placeObjects yields objects and is deterministic', () => {
 });
 
 test('a spawn-list level also yields the right total', () => {
-  const def = LEVELS[1]; // spawn-based
+  const def = LEVELS[2]; // spawn-based (levels 1 & 2 use layouts)
   const expected = def.spawns.reduce((n, s) => n + s.count, 0);
   assert.equal(placeObjects(def).total, expected);
 });
