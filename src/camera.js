@@ -1,6 +1,7 @@
 export function cameraTarget(holeX, holeZ, radius, out = {}) {
-  const height = 9 + radius * 2.4;
-  const back = 7 + radius * 1.8;
+  // Zoom out as the hole grows so the world keeps shrinking around you.
+  const height = 10 + radius * 3.6;
+  const back = 8 + radius * 2.8;
   out.px = holeX; out.py = height; out.pz = holeZ + back;
   out.lookX = holeX; out.lookY = 0; out.lookZ = holeZ;
   return out;

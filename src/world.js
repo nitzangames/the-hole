@@ -40,6 +40,7 @@ function cityLayout(def) {
   const add = (type, x, z, rot) => {
     if (Math.hypot(x, z) < START_EXCLUSION) return;         // keep the plaza clear
     if (Math.abs(x) > G - 1 || Math.abs(z) > G - 1) return; // stay in bounds
+    for (const o of objects) if (Math.hypot(o.x - x, o.z - z) < 1.0) return; // no stacking
     objects.push(makeObject(id++, type, x, z, rot == null ? randRange(rng, 0, Math.PI * 2) : rot));
   };
 
@@ -55,12 +56,13 @@ function cityLayout(def) {
         add('house', bx + hx + j(0.25), bz + hz + j(0.25));
       }
     }
-    for (const sx of [-4.6, 4.6]) {           // sidewalk trees down each side
+    for (const sx of [-4.6, 4.6]) {           // sidewalk trees at the block corners
       add('smalltree', bx + sx, bz - 4.6 + j(0.2));
       add('smalltree', bx + sx, bz + 4.6 + j(0.2));
     }
-    add('hydrant', bx - 4.6, bz - 4.6);
-    add('trashcan', bx + 4.6, bz + 4.6);
+    // hydrant / trashcan on the mid-edges (corners are taken by the trees)
+    add('hydrant', bx - 4.6, bz + j(0.3));
+    add('trashcan', bx + 4.6, bz + j(0.3));
     add('bench', bx + j(0.8), bz + 4.9, HALF);
   }
 
