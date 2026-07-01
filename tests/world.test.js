@@ -13,10 +13,10 @@ test('placeObjects yields objects and is deterministic', () => {
   assert.deepEqual(a.objects.map(o => [o.x, o.z]), b.objects.map(o => [o.x, o.z]));
 });
 
-test('a spawn-list level also yields the right total', () => {
-  const def = LEVELS[2]; // spawn-based (levels 1 & 2 use layouts)
-  const expected = def.spawns.reduce((n, s) => n + s.count, 0);
-  assert.equal(placeObjects(def).total, expected);
+test('a spawn-list def (scatter path) yields the right total', () => {
+  // all shipped levels use layouts now; verify the scatter fallback with a synthetic def
+  const def = { seed: 1, ground: 20, spawns: [{ type: 'hydrant', count: 5 }, { type: 'car', count: 3 }] };
+  assert.equal(placeObjects(def).total, 8);
 });
 
 test('no object spawns inside the start exclusion zone or outside the ground', () => {

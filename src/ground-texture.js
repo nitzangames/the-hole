@@ -4,14 +4,14 @@ import * as THREE from 'three';
 // and dashed centre lines. Roads sit on the ±7 lanes (where cars park) so the
 // layout lines up. Purely visual — part of the ground plane, so the hole can't
 // pull it. The grid is symmetric, so texture UV orientation doesn't matter.
-export function makeCityGroundTexture(ground) {
+export function makeGridGroundTexture(ground, streets = [-7, 7]) {
   const SIZE = 1024;
   const c = document.createElement('canvas'); c.width = c.height = SIZE;
   const g = c.getContext('2d');
   const s = SIZE / (2 * ground);        // px per world unit
   const toPx = (w) => (w + ground) * s;  // world coord -> canvas px
 
-  const STREETS = [-7, 7];
+  const STREETS = streets;
   const ROAD = 4.6 * s;      // asphalt width
   const SW = 1.5 * s;        // sidewalk width each side
 

@@ -13,7 +13,7 @@ function makeObject(id, type, x, z, rot, variant) {
 }
 
 export function placeObjects(def) {
-  if (def.layout === 'city') return cityLayout(def);
+  if (def.layout === 'grid') return gridLayout(def);
   if (def.layout === 'park') return parkLayout(def);
   const rng = mulberry32(def.seed);
   const objects = [];
@@ -33,15 +33,20 @@ export function placeObjects(def) {
   return { objects, total: objects.length };
 }
 
-// A structured city: blocks of houses with sidewalk props, cars parked along the
-// streets between blocks, and a tree-lined perimeter. The centre block is an open
-// plaza around the hole's spawn. Deterministic (seeded jitter only).
-function cityLayout(def) {
+// A parametrized grid city: blocks (each 2×2 houses OR a tower, per def.towerRatio)
+// with sidewalk props, cars parked along the streets, and a tree-lined perimeter.
+// def.blocks = block-centre coords, def.streets = lane coords, def.towerRatio = 0..1.
+// Escalating urban themes (suburb → downtown → skyline) come from these params.
+function gridLayout(def) {
   const rng = mulberry32(def.seed);
   const G = def.ground;
+  const blocks = def.blocks || [-14, 0, 14];
+  const streets = def.streets || [-7, 7];
+  const towerRatio = def.towerRatio || 0;
   const objects = [];
   let id = 0;
   const j = (a) => randRange(rng, -a, a);
+  const HALF = Math.PI / 2;
   const add = (type, x, z, rot) => {
     if (Math.hypot(x, z) < START_EXCLUSION) return;         // keep the plaza clear
     if (Math.abs(x) > G - 1 || Math.abs(z) > G - 1) return; // stay in bounds
@@ -49,24 +54,21 @@ function cityLayout(def) {
     objects.push(makeObject(id++, type, x, z, rot == null ? randRange(rng, 0, Math.PI * 2) : rot, rng()));
   };
 
-  const blocks = [-14, 0, 14];   // block centres on a 3×3 grid
-  const streets = [-7, 7];       // lanes midway between block rows/cols
-  const HALF = Math.PI / 2;
-
-  // 1) blocks: 2×2 houses + sidewalk props (centre block stays an open plaza)
+  // 1) blocks: a tower or 2×2 houses, + sidewalk props (centre block stays a plaza)
   for (const bx of blocks) for (const bz of blocks) {
     const isCentre = bx === 0 && bz === 0;
     if (!isCentre) {
-      for (const hx of [-2.4, 2.4]) for (const hz of [-2.4, 2.4]) {
-        add('house', bx + hx + j(0.25), bz + hz + j(0.25));
+      if (rng() < towerRatio) {
+        add('tower', bx + j(0.3), bz + j(0.3));       // a skyscraper fills the block
+      } else {
+        for (const hx of [-2.4, 2.4]) for (const hz of [-2.4, 2.4]) add('house', bx + hx + j(0.25), bz + hz + j(0.25));
       }
     }
-    for (const sx of [-4.6, 4.6]) {           // sidewalk trees at the block corners
+    for (const sx of [-4.6, 4.6]) {                   // sidewalk trees at the corners
       add('smalltree', bx + sx, bz - 4.6 + j(0.2));
       add('smalltree', bx + sx, bz + 4.6 + j(0.2));
     }
-    // hydrant / trashcan on the mid-edges (corners are taken by the trees)
-    add('hydrant', bx - 4.6, bz + j(0.3));
+    add('hydrant', bx - 4.6, bz + j(0.3));            // mid-edges (corners are trees)
     add('trashcan', bx + 4.6, bz + j(0.3));
     add('bench', bx + j(0.8), bz + 4.9, HALF);
   }
@@ -74,10 +76,10 @@ function cityLayout(def) {
   // 2) cars parked along the streets (skip the intersections)
   const nearIntersection = (a) => streets.some(s => Math.abs(a - s) < 2.5);
   for (const sx of streets) for (let z = -G + 4; z <= G - 4; z += 5) {
-    if (!nearIntersection(z)) add('car', sx + j(0.3), z + j(0.3), HALF); // along z
+    if (!nearIntersection(z)) add('car', sx + j(0.3), z + j(0.3), HALF);
   }
   for (const sz of streets) for (let x = -G + 4; x <= G - 4; x += 5) {
-    if (!nearIntersection(x)) add('car', x + j(0.3), sz + j(0.3), 0);    // along x
+    if (!nearIntersection(x)) add('car', x + j(0.3), sz + j(0.3), 0);
   }
 
   // 3) big trees lined along the outer perimeter

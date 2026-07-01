@@ -29,8 +29,8 @@ test('each level is well-formed', () => {
   }
 });
 
-test('only the last level has towers; level 1 (city) does not', () => {
+test('the suburban first level has no towers; the skyline finale does', () => {
   const placedTypes = l => new Set(placeObjects(l).objects.map(o => o.type));
-  assert.ok(placedTypes(LEVELS[4]).has('tower'));
-  assert.ok(!placedTypes(LEVELS[0]).has('tower'));
+  assert.ok(!placedTypes(LEVELS[0]).has('tower')); // level 1: houses only
+  assert.ok(placedTypes(LEVELS[4]).has('tower'));  // level 5: skyline of towers
 });
