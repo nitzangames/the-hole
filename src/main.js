@@ -17,7 +17,7 @@ import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
 import { Audio } from './audio.js';
 import { vibrate } from './haptics.js';
 
-const VERSION = '0.13.2';
+const VERSION = '0.13.3';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -87,6 +87,8 @@ hud.onPause(() => toLevelSelect());
 const menu = new Menu(document.getElementById('screens'));
 let saveData = await load();
 let timeLeft = 0;
+const WIN_DELAY = 2.4; // linger on the cleared field before the win screen
+let clearTimer = 0;
 const audio = new Audio(); audio.setMuted(saveData.settings.muted);
 let lastTier = holeTier(HOLE_START_RADIUS);
 
@@ -168,7 +170,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; resize();
 
-  if (state === 'playing') {
+  if (state === 'playing' || state === 'clearing') {
     // movement (lerped velocity)
     const speed = MOVE_SPEED_BASE + hole.radius * MOVE_SPEED_PER_R;
     const tvx = steer.sx * steer.mag * speed, tvz = steer.sz * steer.mag * speed;
@@ -203,8 +205,8 @@ function frame(now) {
     // camera
     applyCamera(camera, cameraTarget(hole.x, hole.z, hole.radius, camTargetScratch), 0.1, camScratch);
 
-    // HUD
-    timeLeft = Math.max(0, timeLeft - dt);
+    // HUD (freeze the timer once the level is cleared, so the delay costs no stars)
+    if (state === 'playing') timeLeft = Math.max(0, timeLeft - dt);
     hud.setTimer(timeLeft);
     const pct = clearedPct(objects);
     hud.setPct(pct);
@@ -212,8 +214,9 @@ function frame(now) {
 
     renderer.render(scene, camera);
 
-    // win detection
-    if (pct >= 1) onWin();
+    // level cleared → linger a moment (let the last objects finish falling), then win
+    if (state === 'playing' && pct >= 1) { state = 'clearing'; clearTimer = 0; }
+    if (state === 'clearing') { clearTimer += dt; if (clearTimer >= WIN_DELAY) onWin(); }
   }
 }
 requestAnimationFrame(frame);
