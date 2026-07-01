@@ -3,12 +3,16 @@
   html,body { margin:0; background:#000; } canvas { display:block; }
 </style></head>
 <body>
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "physics3d": "./physics3d/index.js" } }</script>
 <script type="module">
+// Hero shot using the REAL game modules: stencil sky-hole, city ground texture,
+// and varied object builders — so the thumbnail matches the actual game.
 import * as THREE from 'three';
 import { buildObjectMesh } from './src/objects.js';
+import { createHoleView, applyGroundStencil } from './src/hole-view.js';
+import { makeGridGroundTexture } from './src/ground-texture.js';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, stencil: true });
 renderer.setSize(1024, 1024);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -16,80 +20,66 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ad6ff);
-scene.fog = new THREE.Fog(0x9ad6ff, 30, 60);
 
-// Lighting
 scene.add(new THREE.AmbientLight(0xffffff, 0.65));
 const sun = new THREE.DirectionalLight(0xffffff, 1.1);
 sun.position.set(12, 22, 8);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
 sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun);
 
-// Ground
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(60, 60),
-  new THREE.MeshStandardMaterial({ color: 0x7ec850, roughness: 1 })
-);
+// City ground with roads + sidewalks (stencil-punched by the hole)
+const groundMat = new THREE.MeshStandardMaterial({ roughness: 1, map: makeGridGroundTexture(24, [-7, 7]) });
+applyGroundStencil(groundMat);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(48, 48), groundMat);
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
+ground.renderOrder = 2;
 scene.add(ground);
 
-// The Hole — large dark disc (radius ~3.8)
-const R = 3.8;
-const holeDisc = new THREE.Mesh(
-  new THREE.CircleGeometry(R, 48),
-  new THREE.MeshBasicMaterial({ color: 0x05060a })
-);
-holeDisc.rotation.x = -Math.PI / 2;
-holeDisc.position.set(0, 0.02, 0);
-scene.add(holeDisc);
+// The hole — real stencil sky window, placed straddling a road
+const holeView = createHoleView();
+scene.add(holeView.group);
+holeView.setSkin(0x9ad6ff, 0x10283f); // classic 'Sky' skin
+holeView.update({ x: -1.5, z: 1.5, radius: 3.6 });
 
-const holeRim = new THREE.Mesh(
-  new THREE.RingGeometry(R * 0.93, R, 48),
-  new THREE.MeshBasicMaterial({ color: 0x161922 })
-);
-holeRim.rotation.x = -Math.PI / 2;
-holeRim.position.set(0, 0.03, 0);
-scene.add(holeRim);
-
-// House mid-swallow: positioned at the hole edge, tilting down and in
-const house = buildObjectMesh(THREE, 'house');
-// Place at edge of hole, tilted dramatically toward center
-house.position.set(2.8, -0.3, 0.5);
-house.rotation.z = -0.55;   // tilt toward hole center
-house.rotation.y = -Math.PI / 3;
+// House mid-swallow: tipping over the rim INTO the hole (roof toward camera),
+// lower half hidden except through the hole
+const house = buildObjectMesh(THREE, 'house', 0.02); // cream walls, red peaked roof
+house.position.set(1.4, -0.8, 1.0);
+house.rotation.set(0.2, Math.PI / 6, 0.7);
 scene.add(house);
 
-// Big tree — safe at a distance
-const bigTree = buildObjectMesh(THREE, 'bigtree');
-bigTree.position.set(-6, 0, -4);
-bigTree.rotation.y = 0.4;
-scene.add(bigTree);
+// Street life around the hole — varied cars and props from the real builders
+const car1 = buildObjectMesh(THREE, 'car', 0.01);  // red sedan on the road
+car1.position.set(-7, 0, 7.5); car1.rotation.y = Math.PI / 2;
+scene.add(car1);
 
-// Car — parked nearby
-const car = buildObjectMesh(THREE, 'car');
-car.position.set(6, 0, -5);
-car.rotation.y = 0.9;
-scene.add(car);
+const van = buildObjectMesh(THREE, 'car', 0.12);   // blue van
+van.position.set(7, 0, 3.4); van.rotation.y = Math.PI / 2;
+scene.add(van);
 
-// Small tree — right side
-const smallTree = buildObjectMesh(THREE, 'smalltree');
-smallTree.position.set(7, 0, 2);
-smallTree.rotation.y = -0.3;
-scene.add(smallTree);
+const car3 = buildObjectMesh(THREE, 'car', 0.34);  // yellow sedan sliding toward the hole
+car3.position.set(3.6, -0.15, 4.6); car3.rotation.set(0, 0.8, -0.28);
+scene.add(car3);
 
-// Another small object for depth — trashcan
-const trash = buildObjectMesh(THREE, 'trashcan');
-trash.position.set(-4, 0, 4);
-scene.add(trash);
+const house2 = buildObjectMesh(THREE, 'house', 0.7); // two-storey variant, safe distance
+house2.position.set(-9.5, 0, -6);
+scene.add(house2);
 
-// Camera: slightly elevated, looking down at the hole + swallowing house
+const tree1 = buildObjectMesh(THREE, 'bigtree', 0.3);
+tree1.position.set(6.5, 0, -5); scene.add(tree1);
+const tree2 = buildObjectMesh(THREE, 'smalltree', 0.6);
+tree2.position.set(-6.2, 0, -3.4); scene.add(tree2);
+const hydrant = buildObjectMesh(THREE, 'hydrant', 0.1);
+hydrant.position.set(-4.2, 0, 5.6); scene.add(hydrant);
+
+// Camera: elevated hero angle looking at the hole + tipping house
 const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
-cam.position.set(-9, 11, 14);
-cam.lookAt(1, 0.5, 0);
+cam.position.set(-6.5, 15, 13);
+cam.lookAt(-0.8, -0.5, 0.8);
 
 renderer.render(scene, cam);
 window.__ready = true;
