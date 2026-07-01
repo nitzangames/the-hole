@@ -31,13 +31,16 @@ export function startSwallow(world, obj, pivot, hole) {
     restitution: 0, friction: 0,
     collisionGroup: 0, collisionMask: 0, // collide with nothing — ballistic only
   });
-  // tip the top toward the hole so it tumbles in, + inherit the hole's momentum
+  // tip the top toward the hole so it tumbles in, + inherit the hole's momentum,
+  // + a bit of momentum toward the hole CENTRE (scaled by how far off-centre it is,
+  // so rim objects visibly converge inward as they drop — a funnel feel).
   const dx = hole.x - obj.x, dz = hole.z - obj.z, d = Math.hypot(dx, dz) || 1e-6;
   const hx = dx / d, hz = dz / d;
+  const inward = d * 1.6;
   const tip = 3.5;
   const rnd = () => (Math.random() - 0.5) * 1.2;
   body.angularVelocity.set(hz * tip + rnd(), rnd(), -hx * tip + rnd());
-  body.velocity.set(hx * 1.0 + (hole.vx || 0), -0.3, hz * 1.0 + (hole.vz || 0));
+  body.velocity.set(hx * inward + (hole.vx || 0), -0.3, hz * inward + (hole.vz || 0));
   body.userData = { mesh: pivot };
   world.addBody(body);
   return { body, mesh: pivot, age: 0 };
