@@ -28,8 +28,7 @@ export function growHole(hole, growthArea) {
 export function canSwallow(hole, obj) {
   if (hole.radius < obj.footprint) return false;
   const dx = obj.x - hole.x, dz = obj.z - hole.z;
-  // Capture once the hole has eaten into the object (it overhangs the rim) — half a
-  // footprint of reach — so objects tip in instead of sitting sliced across the edge.
-  const reach = hole.radius + obj.footprint * 0.5;
-  return (dx * dx + dz * dz) <= reach * reach;
+  // Become dynamic only when the object's CENTRE is over the hole, so it drops
+  // straight down through the opening (nothing beneath it) — never pushed.
+  return (dx * dx + dz * dz) <= hole.radius * hole.radius;
 }

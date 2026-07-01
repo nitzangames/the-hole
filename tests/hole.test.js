@@ -38,10 +38,10 @@ test('canSwallow requires the hole bigger than the object AND the object over it
   assert.equal(canSwallow(h, { x: 10, z: 0, footprint: 0.3 }), false); // small enough but too far away
 });
 
-test('canSwallow reaches half a footprint past the rim so overhanging objects tip in', () => {
+test('canSwallow captures only when the object centre is over the hole', () => {
   const h = createHole(2.0); h.x = 0; h.z = 0;
-  assert.equal(canSwallow(h, { x: 2.3, z: 0, footprint: 1.0 }), true);  // overhangs: 2.3 <= 2.0+0.5
-  assert.equal(canSwallow(h, { x: 2.6, z: 0, footprint: 1.0 }), false); // beyond reach
+  assert.equal(canSwallow(h, { x: 1.6, z: 0, footprint: 1.0 }), true);  // centre within radius
+  assert.equal(canSwallow(h, { x: 2.3, z: 0, footprint: 1.0 }), false); // centre outside radius
 });
 
 test('canSwallow swallows as soon as the hole is bigger than the object (no tier gate)', () => {
