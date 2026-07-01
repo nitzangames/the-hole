@@ -59,9 +59,9 @@ function gridLayout(def) {
     const isCentre = bx === 0 && bz === 0;
     if (!isCentre) {
       if (rng() < towerRatio) {
-        add('tower', bx + j(0.3), bz + j(0.3));       // a skyscraper fills the block
-      } else {
-        for (const hx of [-2.4, 2.4]) for (const hz of [-2.4, 2.4]) add('house', bx + hx + j(0.25), bz + hz + j(0.25));
+        add('tower', bx + j(0.3), bz + j(0.3), j(0.06));   // a skyscraper fills the block
+      } else {                                             // grid-aligned houses (tiny jitter)
+        for (const hx of [-2.4, 2.4]) for (const hz of [-2.4, 2.4]) add('house', bx + hx + j(0.25), bz + hz + j(0.25), j(0.06));
       }
     }
     for (const sx of [-4.6, 4.6]) {                   // sidewalk trees at the corners
@@ -129,7 +129,7 @@ function parkLayout(def) {
   // 3) blocks of houses outside the ring (4 corners + 4 edge midpoints)
   const B = 19;
   for (const [bx, bz] of [[-B,-B],[B,-B],[-B,B],[B,B],[0,-B],[0,B],[-B,0],[B,0]]) {
-    for (const hx of [-2.4, 2.4]) for (const hz of [-2.4, 2.4]) add('house', bx + hx + j(0.25), bz + hz + j(0.25));
+    for (const hx of [-2.4, 2.4]) for (const hz of [-2.4, 2.4]) add('house', bx + hx + j(0.25), bz + hz + j(0.25), j(0.06));
     add('hydrant', bx - 4.6, bz + j(0.3));
     add('trashcan', bx + 4.6, bz + j(0.3));
     add('smalltree', bx + j(0.3), bz - 4.8);
