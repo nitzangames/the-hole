@@ -46,6 +46,90 @@ export function makeGridGroundTexture(ground, streets = [-7, 7]) {
   return t;
 }
 
+// Shared canvas boilerplate for theme textures.
+function themeCanvas(ground, base) {
+  const SIZE = 1024;
+  const c = document.createElement('canvas'); c.width = c.height = SIZE;
+  const g = c.getContext('2d');
+  const s = SIZE / (2 * ground);
+  const toPx = (w) => (w + ground) * s;
+  g.fillStyle = base; g.fillRect(0, 0, SIZE, SIZE);
+  return { c, g, s, toPx, SIZE };
+}
+function mottle(g, SIZE, s, color, n = 240) {
+  g.fillStyle = color;
+  for (let i = 0; i < n; i++) {
+    const x = Math.random() * SIZE, y = Math.random() * SIZE, r = (0.5 + Math.random() * 1.6) * s;
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+}
+function finish(c) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+// Farm: green fields with crop-row patches and a dirt road cross.
+export function makeFarmGroundTexture(ground) {
+  const { c, g, s, toPx, SIZE } = themeCanvas(ground, '#7ec850');
+  // crop patches with row stripes at the four block quadrants
+  for (const [cx, cz] of [[-13, -13], [13, -13], [-13, 13], [13, 13]]) {
+    const x0 = toPx(cx - 8), z0 = toPx(cz - 8), w = 16 * s;
+    g.fillStyle = '#b8953f'; g.fillRect(x0, z0, w, w);
+    g.fillStyle = '#9a7a30';
+    for (let i = 0; i < 8; i++) g.fillRect(x0, z0 + i * 2 * s + 0.5 * s, w, 0.7 * s);
+  }
+  // dirt road cross
+  g.fillStyle = '#a08054';
+  g.fillRect(toPx(0) - 2.2 * s, 0, 4.4 * s, SIZE);
+  g.fillRect(0, toPx(0) - 2.2 * s, SIZE, 4.4 * s);
+  mottle(g, SIZE, s, 'rgba(90,170,70,0.25)');
+  return finish(c);
+}
+
+// Beach: sand with the sea along the +x edge and a boardwalk strip.
+export function makeBeachGroundTexture(ground, shoreline = 12) {
+  const { c, g, s, toPx, SIZE } = themeCanvas(ground, '#ecd9a0');
+  mottle(g, SIZE, s, 'rgba(200,175,120,0.35)', 300);
+  // sea: from shoreline to the +x edge (canvas x axis = world x)
+  const sx = toPx(shoreline);
+  g.fillStyle = '#57b8e8'; g.fillRect(sx, 0, SIZE - sx, SIZE);
+  g.fillStyle = '#8fd4f2'; g.fillRect(sx, 0, 1.2 * s, SIZE);          // shallow edge
+  g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(sx - 0.35 * s, 0, 0.35 * s, SIZE); // foam
+  // boardwalk strip parallel to the shore
+  const bx = toPx(-2);
+  g.fillStyle = '#b8905e'; g.fillRect(bx - 1.4 * s, 0, 2.8 * s, SIZE);
+  g.fillStyle = '#a07a4a';
+  for (let y = 0; y < SIZE; y += 1.1 * s) g.fillRect(bx - 1.4 * s, y, 2.8 * s, 0.18 * s);
+  return finish(c);
+}
+
+// Winter: snow with icy paths.
+export function makeWinterGroundTexture(ground) {
+  const { c, g, s, toPx, SIZE } = themeCanvas(ground, '#eef4f8');
+  mottle(g, SIZE, s, 'rgba(200,215,228,0.5)', 300);
+  g.strokeStyle = '#cfdde8'; g.lineCap = 'round'; g.lineWidth = 2.2 * s;
+  g.beginPath(); g.moveTo(toPx(-ground), toPx(0)); g.lineTo(toPx(ground), toPx(0)); g.stroke();
+  g.beginPath(); g.moveTo(toPx(0), toPx(-ground)); g.lineTo(toPx(0), toPx(ground)); g.stroke();
+  return finish(c);
+}
+
+// Desert: warm sand, a dirt trail cross, darker scrub patches.
+export function makeDesertGroundTexture(ground) {
+  const { c, g, s, toPx, SIZE } = themeCanvas(ground, '#dcb56e');
+  mottle(g, SIZE, s, 'rgba(180,140,80,0.4)', 320);
+  g.fillStyle = '#b98f52';
+  g.fillRect(toPx(0) - 2.2 * s, 0, 4.4 * s, SIZE);
+  g.fillRect(0, toPx(0) - 2.2 * s, SIZE, 4.4 * s);
+  g.fillStyle = 'rgba(150,110,60,0.35)';
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * SIZE, y = Math.random() * SIZE, r = (2 + Math.random() * 4) * s;
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  return finish(c);
+}
+
 // Level 2 park town: a lusher central park with paths, ringed by a road, grass
 // blocks outside. Roads on the ±14 ring where cars park.
 export function makeParkGroundTexture(ground) {

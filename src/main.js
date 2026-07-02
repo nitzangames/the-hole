@@ -8,7 +8,20 @@ import { attachInput } from './input.js';
 import { cameraTarget, applyCamera } from './camera.js';
 import { createSwallowWorld, startSwallow, stepSwallow, clearSwallows } from './physics-swallow.js';
 import { createHoleView, applyGroundStencil } from './hole-view.js';
-import { makeGridGroundTexture, makeParkGroundTexture } from './ground-texture.js';
+import {
+  makeGridGroundTexture, makeParkGroundTexture, makeFarmGroundTexture,
+  makeBeachGroundTexture, makeWinterGroundTexture, makeDesertGroundTexture,
+} from './ground-texture.js';
+
+// layout name -> ground texture factory (reads what it needs off the level def)
+const GROUND_TEXTURES = {
+  grid:   (def) => makeGridGroundTexture(def.ground, def.streets),
+  park:   (def) => makeParkGroundTexture(def.ground),
+  farm:   (def) => makeFarmGroundTexture(def.ground),
+  beach:  (def) => makeBeachGroundTexture(def.ground, def.shoreline),
+  winter: (def) => makeWinterGroundTexture(def.ground),
+  desert: (def) => makeDesertGroundTexture(def.ground),
+};
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { load, save } from './save.js';
@@ -17,7 +30,7 @@ import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
 import { Audio } from './audio.js';
 import { vibrate } from './haptics.js';
 
-const VERSION = '0.13.4';
+const VERSION = '0.14.0';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -64,9 +77,10 @@ function loadLevel(def) {
   if (meshes) for (const m of meshes.values()) { disposeObject3D(m); scene.remove(m); }
   if (captures) { for (const r of captures) { disposeObject3D(r.mesh); scene.remove(r.mesh); } clearSwallows(swallowWorld, captures); }
   const groundMat = new THREE.MeshStandardMaterial({ roughness: 1 });
-  if (def.layout === 'grid') groundMat.map = makeGridGroundTexture(def.ground, def.streets); // road grid
-  else if (def.layout === 'park') groundMat.map = makeParkGroundTexture(def.ground);         // central park + ring road
-  else groundMat.color.setHex(0x7ec850);                                                    // plain grass
+  const tex = GROUND_TEXTURES[def.layout];
+  if (tex) groundMat.map = tex(def);
+  else groundMat.color.setHex(0x7ec850); // plain grass fallback
+  scene.background.setHex(def.sky ?? 0x9ad6ff); // theme sky (also tints the hole's window)
   applyGroundStencil(groundMat); // skip drawing the ground inside the hole region
   ground = new THREE.Mesh(new THREE.PlaneGeometry(def.ground * 2, def.ground * 2), groundMat);
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = 2; scene.add(ground);

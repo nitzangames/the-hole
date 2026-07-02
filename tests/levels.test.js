@@ -4,9 +4,16 @@ import { LEVELS } from '../src/levels.js';
 import { OBJECT_TYPES } from '../src/objects.js';
 import { placeObjects } from '../src/world.js';
 
-test('there are exactly 5 levels with unique ids', () => {
-  assert.equal(LEVELS.length, 5);
-  assert.equal(new Set(LEVELS.map(l => l.id)).size, 5);
+test('there are exactly 20 levels with unique ids', () => {
+  assert.equal(LEVELS.length, 20);
+  assert.equal(new Set(LEVELS.map(l => l.id)).size, 20);
+});
+
+test('the campaign covers all six themes', () => {
+  const layouts = new Set(LEVELS.map(l => l.layout));
+  for (const t of ['grid', 'park', 'farm', 'beach', 'winter', 'desert']) {
+    assert.ok(layouts.has(t), `theme ${t} present`);
+  }
 });
 
 test('each level is well-formed', () => {
@@ -31,6 +38,6 @@ test('each level is well-formed', () => {
 
 test('the suburban first level has no towers; the skyline finale does', () => {
   const placedTypes = l => new Set(placeObjects(l).objects.map(o => o.type));
-  assert.ok(!placedTypes(LEVELS[0]).has('tower')); // level 1: houses only
-  assert.ok(placedTypes(LEVELS[4]).has('tower'));  // level 5: skyline of towers
+  assert.ok(!placedTypes(LEVELS[0]).has('tower'));               // level 1: houses only
+  assert.ok(placedTypes(LEVELS[LEVELS.length - 1]).has('tower')); // finale: skyline
 });
