@@ -12,14 +12,17 @@ export class Menu {
   showLevelSelect(save, onPlay, onShop, onToggle) {
     this._clear(); const s = this._screen();
     s.innerHTML = `<h1>🕳️ The Hole</h1><p class="sub">★ ${save.gold}</p>`;
-    // top action bar — always reachable without scrolling
+    // top action bar — always reachable without scrolling; icon-only toggles
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:10px;width:100%;max-width:360px;margin:0 0 12px';
-    const mk = (label, on) => { const b = document.createElement('button'); b.className = 'menu-btn secondary';
-      b.style.cssText = 'flex:1;margin:0;max-width:none'; b.textContent = label; b.onclick = on; return b; };
-    row.appendChild(mk('Shop', onShop));
-    row.appendChild(mk(save.settings.muted ? '🔇 Muted' : '🔊 Sound', () => onToggle('muted')));
-    row.appendChild(mk(save.settings.haptics ? '📳 Haptics' : '📴 Haptics', () => onToggle('haptics')));
+    const shop = document.createElement('button'); shop.className = 'menu-btn secondary';
+    shop.style.cssText = 'flex:1;margin:0;max-width:none'; shop.textContent = 'Shop'; shop.onclick = onShop;
+    const icon = (glyph, on) => { const b = document.createElement('button'); b.className = 'menu-btn secondary';
+      b.style.cssText = 'flex:0 0 64px;margin:0;max-width:none;font-size:28px;padding:8px 0;line-height:1';
+      b.textContent = glyph; b.onclick = on; return b; };
+    row.appendChild(shop);
+    row.appendChild(icon(save.settings.muted ? '🔇' : '🔊', () => onToggle('muted')));
+    row.appendChild(icon(save.settings.haptics ? '📳' : '📴', () => onToggle('haptics')));
     s.appendChild(row);
     // pager: one level at a time with prev/next — scales to any number of levels
     const isUnlocked = (i) => i === 0 || (save.levels[LEVELS[i - 1].id]?.stars > 0);
@@ -81,40 +84,67 @@ export class Menu {
     s.innerHTML = `<h1>Shop</h1><p class="sub">★ ${save.gold}</p>`;
     // back button at the top — no scrolling to leave the shop
     const back = document.createElement('button'); back.className = 'menu-btn secondary';
-    back.style.cssText = 'width:100%;max-width:360px;margin:0 0 12px';
+    back.style.cssText = 'width:100%;max-width:360px;margin:0 0 4px';
     back.textContent = '← Back';
     back.onclick = onClose; s.appendChild(back);
-    const grid = document.createElement('div'); grid.className = 'shop-grid';
-    for (const skin of SKINS) {
-      const owned = save.skins.owned.includes(skin.id);
-      const equipped = save.skins.equipped === skin.id;
-      const item = document.createElement('div'); item.className = 'shop-item';
-      item.innerHTML = `<div class="shop-swatch" style="background:#${skin.disc.toString(16).padStart(6,'0')};
-        box-shadow:0 0 0 3px #${skin.rim.toString(16).padStart(6,'0')} inset"></div>
+
+    const section = (label) => { const p = document.createElement('p'); p.className = 'sub';
+      p.style.margin = '10px 0 6px'; p.textContent = label; s.appendChild(p); };
+    // one-item pager: shows the current selection with prev/next arrows
+    const pager = () => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:stretch;gap:10px;width:100%;max-width:360px';
+      const arrow = (t) => { const b = document.createElement('button'); b.className = 'menu-btn secondary';
+        b.style.cssText = 'flex:0 0 48px;margin:0;max-width:none;font-size:20px;padding:0'; b.textContent = t; return b; };
+      const prev = arrow('‹'), next = arrow('›');
+      const card = document.createElement('div'); card.className = 'shop-item';
+      card.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px';
+      row.appendChild(prev); row.appendChild(card); row.appendChild(next);
+      s.appendChild(row);
+      return { prev, next, card };
+    };
+    const wire = (p, items, getIdx, setIdx, renderCard) => {
+      const render = () => {
+        const i = Math.min(Math.max(getIdx(), 0), items.length - 1); setIdx(i);
+        renderCard(p.card, items[i], i);
+        p.prev.disabled = i === 0; p.next.disabled = i === items.length - 1;
+      };
+      p.prev.onclick = () => { setIdx(getIdx() - 1); render(); };
+      p.next.onclick = () => { setIdx(getIdx() + 1); render(); };
+      render();
+    };
+    const actionBtn = (owned, equipped, price, affordable, onBuyIt, onEquipIt) => {
+      const btn = document.createElement('button'); btn.className = 'menu-btn';
+      btn.style.margin = '4px 0 0';
+      if (equipped) { btn.textContent = 'Equipped'; btn.disabled = true; }
+      else if (owned) { btn.textContent = 'Equip'; btn.onclick = onEquipIt; }
+      else { btn.textContent = '★ ' + price; btn.disabled = !affordable; btn.onclick = onBuyIt; }
+      return btn;
+    };
+
+    // skins — defaults to the equipped one
+    if (this._skinIdx == null) this._skinIdx = Math.max(0, SKINS.findIndex(k => k.id === save.skins.equipped));
+    section('Skins');
+    wire(pager(), SKINS, () => this._skinIdx, (i) => { this._skinIdx = i; }, (card, skin, i) => {
+      card.innerHTML = `<div style="font-size:11px;color:#9fb0a6;font-weight:700">${i + 1} / ${SKINS.length}</div>
+        <div class="shop-swatch" style="background:#${skin.disc.toString(16).padStart(6, '0')};
+          box-shadow:0 0 0 3px #${skin.rim.toString(16).padStart(6, '0')} inset"></div>
         <div style="font-weight:700">${skin.name}</div>`;
-      const btn = document.createElement('button'); btn.className = 'menu-btn';
-      if (equipped) { btn.textContent = 'Equipped'; btn.disabled = true; }
-      else if (owned) { btn.textContent = 'Equip'; btn.onclick = () => onEquip(skin.id); }
-      else { btn.textContent = '★ ' + skin.price; btn.disabled = !canBuy(save, skin.id); btn.onclick = () => onBuy(skin.id); }
-      item.appendChild(btn); grid.appendChild(item);
-    }
-    s.appendChild(grid);
-    const shapeSec = document.createElement('p'); shapeSec.className = 'sub'; shapeSec.textContent = 'Hole Shapes';
-    s.appendChild(shapeSec);
-    const shapeGrid = document.createElement('div'); shapeGrid.className = 'shop-grid';
-    for (const sh of SHAPES) {
-      const owned = save.shapes.owned.includes(sh.id);
-      const equipped = save.shapes.equipped === sh.id;
-      const item = document.createElement('div'); item.className = 'shop-item';
-      item.innerHTML = `<div style="font-size:40px;line-height:54px">${sh.icon}</div>
+      card.appendChild(actionBtn(save.skins.owned.includes(skin.id), save.skins.equipped === skin.id,
+        skin.price, canBuy(save, skin.id), () => onBuy(skin.id), () => onEquip(skin.id)));
+    });
+
+    // hole shapes — defaults to the equipped one
+    if (this._shapeIdx == null) this._shapeIdx = Math.max(0, SHAPES.findIndex(k => k.id === save.shapes.equipped));
+    section('Hole Shapes');
+    wire(pager(), SHAPES, () => this._shapeIdx, (i) => { this._shapeIdx = i; }, (card, sh, i) => {
+      card.innerHTML = `<div style="font-size:11px;color:#9fb0a6;font-weight:700">${i + 1} / ${SHAPES.length}</div>
+        <div style="font-size:44px;line-height:56px">${sh.icon}</div>
         <div style="font-weight:700">${sh.name}</div>`;
-      const btn = document.createElement('button'); btn.className = 'menu-btn';
-      if (equipped) { btn.textContent = 'Equipped'; btn.disabled = true; }
-      else if (owned) { btn.textContent = 'Equip'; btn.onclick = () => onEquipShape(sh.id); }
-      else { btn.textContent = '★ ' + sh.price; btn.disabled = !canBuyShape(save, sh.id); btn.onclick = () => onBuyShape(sh.id); }
-      item.appendChild(btn); shapeGrid.appendChild(item);
-    }
-    s.appendChild(shapeGrid);
+      card.appendChild(actionBtn(save.shapes.owned.includes(sh.id), save.shapes.equipped === sh.id,
+        sh.price, canBuyShape(save, sh.id), () => onBuyShape(sh.id), () => onEquipShape(sh.id)));
+    });
+
     const sec = document.createElement('p'); sec.className = 'sub'; sec.textContent = 'Get Gold';
     s.appendChild(sec);
     const packs = document.createElement('div'); packs.className = 'shop-grid';
