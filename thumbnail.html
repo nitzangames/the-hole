@@ -5,83 +5,69 @@
 <body>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "physics3d": "./physics3d/index.js" } }</script>
 <script type="module">
-// Hero shot using the REAL game modules: stencil sky-hole, city ground texture,
-// and varied object builders — so the thumbnail matches the actual game.
+// Store thumbnail: the "Skyline" hero shot (user pick C) — a tower toppling into
+// the sky-window hole — with the gold tilted title (treatment 2). Uses the REAL
+// game modules so the thumbnail matches the actual game.
 import * as THREE from 'three';
 import { buildObjectMesh } from './src/objects.js';
 import { createHoleView, applyGroundStencil } from './src/hole-view.js';
 import { makeGridGroundTexture } from './src/ground-texture.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, stencil: true });
-renderer.setSize(1024, 1024);
+renderer.setSize(1024, 1024, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.appendChild(renderer.domElement);
 
+const CITY_SKY = 0x9ad6ff;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9ad6ff);
-
+scene.background = new THREE.Color(CITY_SKY);
 scene.add(new THREE.AmbientLight(0xffffff, 0.65));
 const sun = new THREE.DirectionalLight(0xffffff, 1.1);
-sun.position.set(12, 22, 8);
-sun.castShadow = true;
+sun.position.set(12, 22, 8); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
+Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22 });
 sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun);
 
-// City ground with roads + sidewalks (stencil-punched by the hole)
-const groundMat = new THREE.MeshStandardMaterial({ roughness: 1, map: makeGridGroundTexture(24, [-7, 7]) });
-applyGroundStencil(groundMat);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(48, 48), groundMat);
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-ground.renderOrder = 2;
+const mat = new THREE.MeshStandardMaterial({ roughness: 1, map: makeGridGroundTexture(28, [-14, 0, 14]) });
+applyGroundStencil(mat);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(56, 56), mat);
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = 2;
 scene.add(ground);
 
-// The hole — real stencil sky window, placed straddling a road
-const holeView = createHoleView();
-scene.add(holeView.group);
-holeView.setSkin(0x9ad6ff, 0x10283f); // classic 'Sky' skin
-holeView.update({ x: -1.5, z: 1.5, radius: 3.6 });
+const hv = createHoleView(); scene.add(hv.group);
+hv.setSkin(CITY_SKY, 0x10283f); hv.update({ x: 0, z: 0, radius: 5.2 });
 
-// House mid-swallow: tipping over the rim INTO the hole (roof toward camera),
-// lower half hidden except through the hole
-const house = buildObjectMesh(THREE, 'house', 0.02); // cream walls, red peaked roof
-house.position.set(1.4, -0.8, 1.0);
-house.rotation.set(0.2, Math.PI / 6, 0.7);
-scene.add(house);
+function obj(type, v, x, y, z, rx = 0, ry = 0, rz = 0) {
+  const m = buildObjectMesh(THREE, type, v);
+  m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+  scene.add(m); return m;
+}
+obj('tower', 0.2, 2.4, -2.2, 0.6, 0.12, 0.3, 0.55); // toppling into the hole
+obj('tower', 0.6, -8.5, 0, -7.5);
+obj('tower', 0.85, 8.5, 0, -8.5);
+obj('house', 0.3, -8, 0, 6.5);
+obj('car', 0.12, -3.2, 0, 8.4, 0, 0.3, 0);
+obj('bigtree', 0.5, 7.4, 0, 6.8);
 
-// Street life around the hole — varied cars and props from the real builders
-const car1 = buildObjectMesh(THREE, 'car', 0.01);  // red sedan on the road
-car1.position.set(-7, 0, 7.5); car1.rotation.y = Math.PI / 2;
-scene.add(car1);
-
-const van = buildObjectMesh(THREE, 'car', 0.12);   // blue van
-van.position.set(7, 0, 3.4); van.rotation.y = Math.PI / 2;
-scene.add(van);
-
-const car3 = buildObjectMesh(THREE, 'car', 0.34);  // yellow sedan sliding toward the hole
-car3.position.set(3.6, -0.15, 4.6); car3.rotation.set(0, 0.8, -0.28);
-scene.add(car3);
-
-const house2 = buildObjectMesh(THREE, 'house', 0.7); // two-storey variant, safe distance
-house2.position.set(-9.5, 0, -6);
-scene.add(house2);
-
-const tree1 = buildObjectMesh(THREE, 'bigtree', 0.3);
-tree1.position.set(6.5, 0, -5); scene.add(tree1);
-const tree2 = buildObjectMesh(THREE, 'smalltree', 0.6);
-tree2.position.set(-6.2, 0, -3.4); scene.add(tree2);
-const hydrant = buildObjectMesh(THREE, 'hydrant', 0.1);
-hydrant.position.set(-4.2, 0, 5.6); scene.add(hydrant);
-
-// Camera: elevated hero angle looking at the hole + tipping house
 const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
-cam.position.set(-6.5, 15, 13);
-cam.lookAt(-0.8, -0.5, 0.8);
-
+cam.position.set(-9, 14, 15); cam.lookAt(0, 0.5, 0);
 renderer.render(scene, cam);
+
+// Composite the title onto a 2D canvas over the 3D shot
+const out = document.createElement('canvas');
+out.width = out.height = 1024;
+const ctx = out.getContext('2d');
+ctx.drawImage(renderer.domElement, 0, 0, 1024, 1024);
+ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+ctx.save(); ctx.translate(512, 905); ctx.rotate(-0.045);
+ctx.font = '900 150px -apple-system, "Arial Black", sans-serif';
+ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
+ctx.strokeStyle = '#0c1e30'; ctx.lineWidth = 28; ctx.strokeText('THE HOLE', 0, 0);
+ctx.shadowColor = 'transparent';
+ctx.fillStyle = '#f7c948'; ctx.fillText('THE HOLE', 0, 0);
+ctx.restore();
+document.body.appendChild(out);
 window.__ready = true;
 </script>
 </body></html>
