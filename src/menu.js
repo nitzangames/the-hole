@@ -8,18 +8,10 @@ export class Menu {
   _screen() { const s = document.createElement('div'); s.className = 'screen'; this.root.appendChild(s); return s; }
   hide() { this._clear(); }
 
-  showTitle(onPlay) {
-    this._clear(); const s = this._screen();
-    s.innerHTML = `<div style="flex:1"></div><div style="font-size:64px">🕳️</div>
-      <h1>The Hole</h1><p class="sub">Swallow the whole town</p>`;
-    const b = document.createElement('button'); b.className = 'menu-btn'; b.textContent = 'Play';
-    b.onclick = onPlay; s.appendChild(b);
-    const sp = document.createElement('div'); sp.style.flex = '1'; s.appendChild(sp);
-  }
-
+  // Level select doubles as the main menu (no separate title screen).
   showLevelSelect(save, onPlay, onShop, onToggle) {
     this._clear(); const s = this._screen();
-    s.innerHTML = `<h1>Levels</h1><p class="sub">★ ${save.gold}</p>`;
+    s.innerHTML = `<h1>🕳️ The Hole</h1><p class="sub">★ ${save.gold}</p>`;
     // top action bar — always reachable without scrolling
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:10px;width:100%;max-width:360px;margin:0 0 12px';

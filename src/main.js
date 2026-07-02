@@ -30,7 +30,7 @@ import { getSkin, buy as buySkin, equip as equipSkin, buyShape, equipShape } fro
 import { Audio } from './audio.js';
 import { vibrate } from './haptics.js';
 
-const VERSION = '0.16.2';
+const VERSION = '0.16.3';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -246,6 +246,6 @@ if (window.PlaySDK) {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && audio.ctx) audio.ctx.suspend(); });
 
-// Boot
+// Boot — level select IS the main menu
 if (window.PlaySDK?.screenshotMode) startLevel(LEVELS[0]);
-else menu.showTitle(toLevelSelect);
+else toLevelSelect();
