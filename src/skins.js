@@ -29,11 +29,21 @@ export function equip(save, id) {
 // Cosmetic-plus: the capture region follows the visible outline, but the base
 // radius/size gate is unchanged — no shape is stronger than another.
 export const SHAPES = [
-  { id: 'classic', name: 'Round',  price: 0,   icon: '⚫' },
-  { id: 'cat',     name: 'Cat',    price: 150, icon: '🐱' },
-  { id: 'star',    name: 'Star',   price: 250, icon: '⭐' },
-  { id: 'flower',  name: 'Flower', price: 400, icon: '🌸' },
-  { id: 'gear',    name: 'Gear',   price: 600, icon: '⚙️' },
+  { id: 'classic',  name: 'Round',    price: 0,    icon: '⚫' },
+  { id: 'cat',      name: 'Cat',      price: 150,  icon: '🐱' },
+  { id: 'heart',    name: 'Heart',    price: 200,  icon: '❤️' },
+  { id: 'star',     name: 'Star',     price: 250,  icon: '⭐' },
+  { id: 'clover',   name: 'Clover',   price: 300,  icon: '🍀' },
+  { id: 'drop',     name: 'Drop',     price: 350,  icon: '💧' },
+  { id: 'flower',   name: 'Flower',   price: 400,  icon: '🌸' },
+  { id: 'triangle', name: 'Triangle', price: 450,  icon: '🔺' },
+  { id: 'square',   name: 'Square',   price: 500,  icon: '🟦' },
+  { id: 'hexagon',  name: 'Hexagon',  price: 550,  icon: '⬡' },
+  { id: 'gear',     name: 'Gear',     price: 600,  icon: '⚙️' },
+  { id: 'sun',      name: 'Sun',      price: 700,  icon: '☀️' },
+  { id: 'crown',    name: 'Crown',    price: 800,  icon: '👑' },
+  { id: 'bunny',    name: 'Bunny',    price: 900,  icon: '🐰' },
+  { id: 'bear',     name: 'Bear',     price: 1000, icon: '🐻' },
 ];
 
 export function getShape(id) { return SHAPES.find(s => s.id === id) || SHAPES[0]; }

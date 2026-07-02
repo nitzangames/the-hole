@@ -59,3 +59,11 @@ test('star capture is shorter between the points than the base radius', () => {
   const d = 1.95;
   assert.equal(canSwallow(h, { x: Math.cos(troughTheta) * d, z: -Math.sin(troughTheta) * d, footprint: 0.4 }), false);
 });
+
+test('every catalog shape has a real profile (no silent classic fallback)', async () => {
+  const { SHAPES } = await import('../src/skins.js');
+  for (const s of SHAPES) {
+    assert.ok(SHAPE_PROFILES[s.id], `profile for ${s.id}`);
+  }
+  assert.equal(SHAPES.length, 15); // classic + 14 unlockables
+});
