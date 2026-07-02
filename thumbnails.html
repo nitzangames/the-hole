@@ -2,27 +2,39 @@
 <html><head><meta charset="utf-8"><style>
   html,body { margin:0; background:#11131a; color:#fff; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
   h1 { font-size:16px; font-weight:600; margin:12px 16px 6px; }
+  #err { color:#ff7b7b; font-size:13px; margin:0 16px 8px; white-space:pre-wrap; }
   #grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:0 12px 12px; max-width:1100px; margin:0 auto; }
   .cell { position:relative; }
-  canvas { display:block; width:100%; border-radius:12px; }
+  canvas { display:block; width:100%; border-radius:12px; background:#222; }
   .tag { position:absolute; left:10px; top:10px; background:rgba(0,0,0,0.65); border-radius:14px;
     padding:5px 12px; font-weight:700; font-size:14px; }
   .tag small { font-weight:500; color:#cdd5e6; margin-left:6px; }
 </style></head>
 <body>
 <h1>The Hole — pick a thumbnail (A–D), or ask for tweaks</h1>
+<div id="err"></div>
 <div id="grid">
   <div class="cell"><canvas id="A" width="1024" height="1024"></canvas><div class="tag">A<small>House tips in — city street</small></div></div>
   <div class="cell"><canvas id="B" width="1024" height="1024"></canvas><div class="tag">B<small>Feeding frenzy — objects mid-fall</small></div></div>
   <div class="cell"><canvas id="C" width="1024" height="1024"></canvas><div class="tag">C<small>Skyline — tower goes down</small></div></div>
   <div class="cell"><canvas id="D" width="1024" height="1024"></canvas><div class="tag">D<small>Beach day — boat overboard</small></div></div>
 </div>
+<script>
+  window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e.error) + '\n'; });
+  window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += String(e.reason) + '\n'; });
+</script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "physics3d": "./physics3d/index.js" } }</script>
 <script type="module">
 import * as THREE from 'three';
 import { buildObjectMesh } from './src/objects.js';
 import { createHoleView, applyGroundStencil } from './src/hole-view.js';
 import { makeGridGroundTexture, makeBeachGroundTexture } from './src/ground-texture.js';
+
+// ONE shared WebGL renderer (offscreen); each variant is rendered then copied
+// into its display canvas via 2D drawImage — avoids multi-context problems.
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, stencil: true });
+renderer.setSize(1024, 1024, false);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 function baseScene(sky) {
   const scene = new THREE.Scene();
@@ -53,13 +65,12 @@ function obj(scene, type, v, x, y, z, rx = 0, ry = 0, rz = 0) {
   m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
   scene.add(m); return m;
 }
-function render(id, scene, camPos, lookAt) {
-  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById(id), antialias: true, preserveDrawingBuffer: true, stencil: true });
-  renderer.setSize(1024, 1024, false);
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+function show(id, scene, camPos, lookAt) {
   const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
   cam.position.set(...camPos); cam.lookAt(...lookAt);
   renderer.render(scene, cam);
+  const target = document.getElementById(id);
+  target.getContext('2d').drawImage(renderer.domElement, 0, 0, 1024, 1024);
 }
 
 const CITY_SKY = 0x9ad6ff, BEACH_SKY = 0x8fd4f2;
@@ -77,7 +88,7 @@ const CITY_SKY = 0x9ad6ff, BEACH_SKY = 0x8fd4f2;
   obj(s, 'bigtree', 0.3, 6.5, 0, -5);
   obj(s, 'smalltree', 0.6, -6.2, 0, -3.4);
   obj(s, 'hydrant', 0.1, -4.2, 0, 5.6);
-  render('A', s, [-6.5, 15, 13], [-0.8, -0.5, 0.8]);
+  show('A', s, [-6.5, 15, 13], [-0.8, -0.5, 0.8]);
 }
 
 // B — feeding frenzy: several objects tumbling into a big hole, tight top-down
@@ -92,7 +103,7 @@ const CITY_SKY = 0x9ad6ff, BEACH_SKY = 0x8fd4f2;
   obj(s, 'house', 0.02, 5.6, 0, -4.2, 0, 0.2, 0);        // next victims waiting
   obj(s, 'car', 0.34, -6.6, 0, 3.2, 0, Math.PI / 2, 0);
   obj(s, 'smalltree', 0.6, -5.4, 0, -4.6);
-  render('B', s, [0, 16, 10.5], [0, -1, 0]);
+  show('B', s, [0, 16, 10.5], [0, -1, 0]);
 }
 
 // C — skyline: a tower leaning into a huge hole (late-game power fantasy)
@@ -106,7 +117,7 @@ const CITY_SKY = 0x9ad6ff, BEACH_SKY = 0x8fd4f2;
   obj(s, 'house', 0.3, -8, 0, 6.5);
   obj(s, 'car', 0.12, -3.2, 0, 8.4, 0, 0.3, 0);
   obj(s, 'bigtree', 0.5, 7.4, 0, 6.8);
-  render('C', s, [-9, 14, 15], [0, 0.5, 0]);
+  show('C', s, [-9, 14, 15], [0, 0.5, 0]);
 }
 
 // D — beach day: boat sliding into the hole at the waterline
@@ -121,7 +132,7 @@ const CITY_SKY = 0x9ad6ff, BEACH_SKY = 0x8fd4f2;
   obj(s, 'umbrella', 0.6, -3.5, 0, -2.5);
   obj(s, 'beachhut', 0.25, -4.5, 0, 0.5, 0, Math.PI / 2, 0);
   obj(s, 'boat', 0.5, 10.5, 0, 6.5, 0, 0.4, 0);
-  render('D', s, [-2, 14, 15], [4, -0.5, 0]);
+  show('D', s, [-2, 14, 15], [4, -0.5, 0]);
 }
 window.__ready = true;
 </script>
