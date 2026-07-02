@@ -11,13 +11,13 @@
   .tag small { font-weight:500; color:#cdd5e6; margin-left:6px; }
 </style></head>
 <body>
-<h1>The Hole — pick a thumbnail (A–D), or ask for tweaks</h1>
+<h1>The Hole — skyline shot (your pick: C). Which title treatment? (1–4)</h1>
 <div id="err"></div>
 <div id="grid">
-  <div class="cell"><canvas id="A" width="1024" height="1024"></canvas><div class="tag">A<small>House tips in — city street</small></div></div>
-  <div class="cell"><canvas id="B" width="1024" height="1024"></canvas><div class="tag">B<small>Feeding frenzy — objects mid-fall</small></div></div>
-  <div class="cell"><canvas id="C" width="1024" height="1024"></canvas><div class="tag">C<small>Skyline — tower goes down</small></div></div>
-  <div class="cell"><canvas id="D" width="1024" height="1024"></canvas><div class="tag">D<small>Beach day — boat overboard</small></div></div>
+  <div class="cell"><canvas id="T1" width="1024" height="1024"></canvas><div class="tag">1<small>Top banner — white, navy outline</small></div></div>
+  <div class="cell"><canvas id="T2" width="1024" height="1024"></canvas><div class="tag">2<small>Bottom — gold, tilted</small></div></div>
+  <div class="cell"><canvas id="T3" width="1024" height="1024"></canvas><div class="tag">3<small>Poster — two lines, top-left</small></div></div>
+  <div class="cell"><canvas id="T4" width="1024" height="1024"></canvas><div class="tag">4<small>Badge — navy pill, bottom</small></div></div>
 </div>
 <script>
   window.addEventListener('error', e => { document.getElementById('err').textContent += (e.message || e.error) + '\n'; });
@@ -28,111 +28,91 @@
 import * as THREE from 'three';
 import { buildObjectMesh } from './src/objects.js';
 import { createHoleView, applyGroundStencil } from './src/hole-view.js';
-import { makeGridGroundTexture, makeBeachGroundTexture } from './src/ground-texture.js';
+import { makeGridGroundTexture } from './src/ground-texture.js';
 
-// ONE shared WebGL renderer (offscreen); each variant is rendered then copied
-// into its display canvas via 2D drawImage — avoids multi-context problems.
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, stencil: true });
 renderer.setSize(1024, 1024, false);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-function baseScene(sky) {
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(sky);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.1);
-  sun.position.set(12, 22, 8); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22 });
-  sun.shadow.camera.updateProjectionMatrix();
-  scene.add(sun);
-  return scene;
-}
-function addGround(scene, tex, size = 48) {
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1, map: tex });
-  applyGroundStencil(mat);
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
-  g.rotation.x = -Math.PI / 2; g.receiveShadow = true; g.renderOrder = 2;
-  scene.add(g); return g;
-}
-function addHole(scene, x, z, r, sky) {
-  const hv = createHoleView(); scene.add(hv.group);
-  hv.setSkin(sky, 0x10283f); hv.update({ x, z, radius: r });
-  return hv;
-}
-function obj(scene, type, v, x, y, z, rx = 0, ry = 0, rz = 0) {
+const CITY_SKY = 0x9ad6ff;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(CITY_SKY);
+scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+sun.position.set(12, 22, 8); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22 });
+sun.shadow.camera.updateProjectionMatrix();
+scene.add(sun);
+
+const mat = new THREE.MeshStandardMaterial({ roughness: 1, map: makeGridGroundTexture(28, [-14, 0, 14]) });
+applyGroundStencil(mat);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(56, 56), mat);
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = 2;
+scene.add(ground);
+
+const hv = createHoleView(); scene.add(hv.group);
+hv.setSkin(CITY_SKY, 0x10283f); hv.update({ x: 0, z: 0, radius: 5.2 });
+
+function obj(type, v, x, y, z, rx = 0, ry = 0, rz = 0) {
   const m = buildObjectMesh(THREE, type, v);
   m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
   scene.add(m); return m;
 }
-function show(id, scene, camPos, lookAt) {
-  const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
-  cam.position.set(...camPos); cam.lookAt(...lookAt);
-  renderer.render(scene, cam);
-  const target = document.getElementById(id);
-  target.getContext('2d').drawImage(renderer.domElement, 0, 0, 1024, 1024);
+obj('tower', 0.2, 2.4, -2.2, 0.6, 0.12, 0.3, 0.55); // toppling in
+obj('tower', 0.6, -8.5, 0, -7.5);
+obj('tower', 0.85, 8.5, 0, -8.5);
+obj('house', 0.3, -8, 0, 6.5);
+obj('car', 0.12, -3.2, 0, 8.4, 0, 0.3, 0);
+obj('bigtree', 0.5, 7.4, 0, 6.8);
+
+const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
+cam.position.set(-9, 14, 15); cam.lookAt(0, 0.5, 0);
+renderer.render(scene, cam);
+
+// Copy the shot into each canvas, then draw a different title treatment
+const FONT = (px, w = 900) => `${w} ${px}px -apple-system, "Arial Black", sans-serif`;
+function base(id) {
+  const ctx = document.getElementById(id).getContext('2d');
+  ctx.drawImage(renderer.domElement, 0, 0, 1024, 1024);
+  ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  return ctx;
+}
+function strokedText(ctx, text, x, y, px, fill, stroke, strokeW) {
+  ctx.font = FONT(px);
+  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
+  ctx.strokeStyle = stroke; ctx.lineWidth = strokeW; ctx.strokeText(text, x, y);
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = fill; ctx.fillText(text, x, y);
 }
 
-const CITY_SKY = 0x9ad6ff, BEACH_SKY = 0x8fd4f2;
-
-// A — current committed shot: house tipping in on a city street
-{
-  const s = baseScene(CITY_SKY);
-  addGround(s, makeGridGroundTexture(24, [-7, 7]));
-  addHole(s, -1.5, 1.5, 3.6, CITY_SKY);
-  obj(s, 'house', 0.02, 1.4, -0.8, 1.0, 0.2, Math.PI / 6, 0.7);
-  obj(s, 'car', 0.01, -7, 0, 7.5, 0, Math.PI / 2, 0);
-  obj(s, 'car', 0.12, 7, 0, 3.4, 0, Math.PI / 2, 0);
-  obj(s, 'car', 0.34, 3.6, -0.15, 4.6, 0, 0.8, -0.28);
-  obj(s, 'house', 0.7, -9.5, 0, -6);
-  obj(s, 'bigtree', 0.3, 6.5, 0, -5);
-  obj(s, 'smalltree', 0.6, -6.2, 0, -3.4);
-  obj(s, 'hydrant', 0.1, -4.2, 0, 5.6);
-  show('A', s, [-6.5, 15, 13], [-0.8, -0.5, 0.8]);
+{ // 1 — top banner, white with navy outline
+  const ctx = base('T1');
+  strokedText(ctx, 'THE HOLE', 512, 168, 148, '#ffffff', '#10283f', 26);
 }
-
-// B — feeding frenzy: several objects tumbling into a big hole, tight top-down
-{
-  const s = baseScene(CITY_SKY);
-  addGround(s, makeGridGroundTexture(24, [-7, 7]));
-  addHole(s, 0, 0, 4.2, CITY_SKY);
-  obj(s, 'car', 0.01, -1.6, -1.0, 0.6, 0.5, 0.4, 0.9);   // tumbling in
-  obj(s, 'bigtree', 0.3, 1.8, -1.6, -0.8, -0.5, 0, -0.7);
-  obj(s, 'hydrant', 0.1, 0.4, -2.6, 1.8, 0.9, 0, 0.4);
-  obj(s, 'bench', 0.5, 2.9, -0.4, 1.9, 0.3, 1.1, 0.5);
-  obj(s, 'house', 0.02, 5.6, 0, -4.2, 0, 0.2, 0);        // next victims waiting
-  obj(s, 'car', 0.34, -6.6, 0, 3.2, 0, Math.PI / 2, 0);
-  obj(s, 'smalltree', 0.6, -5.4, 0, -4.6);
-  show('B', s, [0, 16, 10.5], [0, -1, 0]);
+{ // 2 — bottom, gold, slight tilt
+  const ctx = base('T2');
+  ctx.save(); ctx.translate(512, 905); ctx.rotate(-0.045);
+  strokedText(ctx, 'THE HOLE', 0, 0, 150, '#f7c948', '#0c1e30', 28);
+  ctx.restore();
 }
-
-// C — skyline: a tower leaning into a huge hole (late-game power fantasy)
-{
-  const s = baseScene(CITY_SKY);
-  addGround(s, makeGridGroundTexture(28, [-14, 0, 14]));
-  addHole(s, 0, 0, 5.2, CITY_SKY);
-  obj(s, 'tower', 0.2, 2.4, -2.2, 0.6, 0.12, 0.3, 0.55); // toppling in
-  obj(s, 'tower', 0.6, -8.5, 0, -7.5);
-  obj(s, 'tower', 0.85, 8.5, 0, -8.5);
-  obj(s, 'house', 0.3, -8, 0, 6.5);
-  obj(s, 'car', 0.12, -3.2, 0, 8.4, 0, 0.3, 0);
-  obj(s, 'bigtree', 0.5, 7.4, 0, 6.8);
-  show('C', s, [-9, 14, 15], [0, 0.5, 0]);
+{ // 3 — poster style: two stacked lines, top-left
+  const ctx = base('T3');
+  ctx.textAlign = 'left';
+  strokedText(ctx, 'THE', 64, 178, 150, '#ffffff', '#10283f', 26);
+  strokedText(ctx, 'HOLE', 64, 330, 172, '#ffffff', '#10283f', 28);
 }
-
-// D — beach day: boat sliding into the hole at the waterline
-{
-  const s = baseScene(BEACH_SKY);
-  addGround(s, makeBeachGroundTexture(26, 12), 52);
-  addHole(s, 6, 1, 3.4, BEACH_SKY);
-  obj(s, 'boat', 0.0, 7.6, -0.7, -0.4, 0.15, 0.5, 0.55); // boat going in
-  obj(s, 'lighthouse', 0, 10, 0, -9);
-  obj(s, 'umbrella', 0.1, -1.5, 0, 4.5);
-  obj(s, 'deckchair', 0.35, -0.4, 0, 5.6);
-  obj(s, 'umbrella', 0.6, -3.5, 0, -2.5);
-  obj(s, 'beachhut', 0.25, -4.5, 0, 0.5, 0, Math.PI / 2, 0);
-  obj(s, 'boat', 0.5, 10.5, 0, 6.5, 0, 0.4, 0);
-  show('D', s, [-2, 14, 15], [4, -0.5, 0]);
+{ // 4 — badge: navy pill behind white text, bottom centre
+  const ctx = base('T4');
+  const w = 640, h = 148, x = 512 - w / 2, y = 830;
+  ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 8;
+  ctx.fillStyle = '#10283f';
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 74); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = '#9ad6ff'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 74); ctx.stroke();
+  ctx.font = FONT(96); ctx.fillStyle = '#ffffff';
+  ctx.fillText('THE HOLE', 512, y + 104);
 }
 window.__ready = true;
 </script>
