@@ -1,6 +1,36 @@
 import { LEVELS } from './levels.js';
-import { SKINS, canBuy, SHAPES, canBuyShape } from './skins.js';
+import { SKINS, canBuy, SHAPES, canBuyShape, getSkin } from './skins.js';
+import { getProfile } from './hole-shapes.js';
 import { GOLD_PACKS } from './progression.js';
+
+const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+
+// Draw a hole shape's silhouette (its polar profile) onto a canvas, coloured with
+// the given skin — so the shop shows the actual pit, not an emoji stand-in.
+// World mapping matches hole-view: x = cos(t)*r (right), z = -sin(t)*r (up screen).
+function shapeCanvas(profileId, skin, px = 72) {
+  const cv = document.createElement('canvas');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = px * dpr; cv.height = px * dpr;
+  cv.style.width = cv.style.height = px + 'px';
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const prof = getProfile(profileId), cx = px / 2, cy = px / 2;
+  // fit the profile's max reach inside the canvas (leave room for the rim ring)
+  const STEPS = 128; let maxR = 0;
+  for (let k = 0; k < STEPS; k++) maxR = Math.max(maxR, prof((k / STEPS) * Math.PI * 2));
+  const scale = (px / 2 - 4) / maxR;
+  ctx.beginPath();
+  for (let k = 0; k <= STEPS; k++) {
+    const t = (k / STEPS) * Math.PI * 2, r = prof(t) * scale;
+    const x = cx + Math.cos(t) * r, y = cy - Math.sin(t) * r;
+    k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = hex(skin.disc); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = hex(skin.rim); ctx.stroke();
+  return cv;
+}
 
 export class Menu {
   constructor(root) { this.root = root; }
@@ -137,10 +167,12 @@ export class Menu {
     // hole shapes — defaults to the equipped one
     if (this._shapeIdx == null) this._shapeIdx = Math.max(0, SHAPES.findIndex(k => k.id === save.shapes.equipped));
     section('Hole Shapes');
+    const equippedSkin = getSkin(save.skins.equipped);
     wire(pager(), SHAPES, () => this._shapeIdx, (i) => { this._shapeIdx = i; }, (card, sh, i) => {
-      card.innerHTML = `<div style="font-size:11px;color:#9fb0a6;font-weight:700">${i + 1} / ${SHAPES.length}</div>
-        <div style="font-size:44px;line-height:56px">${sh.icon}</div>
-        <div style="font-weight:700">${sh.name}</div>`;
+      card.innerHTML = `<div style="font-size:11px;color:#9fb0a6;font-weight:700">${i + 1} / ${SHAPES.length}</div>`;
+      card.appendChild(shapeCanvas(sh.id, equippedSkin));
+      const name = document.createElement('div'); name.style.fontWeight = '700'; name.textContent = sh.name;
+      card.appendChild(name);
       card.appendChild(actionBtn(save.shapes.owned.includes(sh.id), save.shapes.equipped === sh.id,
         sh.price, canBuyShape(save, sh.id), () => onBuyShape(sh.id), () => onEquipShape(sh.id)));
     });
