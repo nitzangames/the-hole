@@ -7,13 +7,20 @@ test('classic profile is a unit circle', () => {
   for (let t = 0; t < 6.28; t += 0.3) assert.equal(SHAPE_PROFILES.classic(t), 1);
 });
 
-test('every profile stays within sane bounds (0.85..1.5) and is finite', () => {
+test('every profile stays within sane bounds (0.7..1.5) and is finite', () => {
   for (const [name, fn] of Object.entries(SHAPE_PROFILES)) {
     for (let t = 0; t < Math.PI * 2; t += 0.01) {
       const r = fn(t);
-      assert.ok(Number.isFinite(r) && r >= 0.85 && r <= 1.5, `${name}@${t.toFixed(2)} = ${r}`);
+      assert.ok(Number.isFinite(r) && r >= 0.7 && r <= 1.5, `${name}@${t.toFixed(2)} = ${r}`);
     }
   }
+});
+
+test('heart reads as a heart: deep top notch, big lobes, bottom point', () => {
+  const f = SHAPE_PROFILES.heart;
+  assert.ok(f(1.57) < 0.78, 'deep notch between the lobes');
+  assert.ok(f(0.95) > 1.2 && f(2.19) > 1.2, 'pronounced lobes');
+  assert.ok(f(4.71) > 1.25, 'pointed bottom');
 });
 
 test('cat has two ears (profile > 1.25 in two separate regions up top)', () => {
