@@ -29,17 +29,45 @@ export class Menu {
     row.appendChild(mk(save.settings.muted ? '🔇 Muted' : '🔊 Sound', () => onToggle('muted')));
     row.appendChild(mk(save.settings.haptics ? '📳 Haptics' : '📴 Haptics', () => onToggle('haptics')));
     s.appendChild(row);
-    const grid = document.createElement('div'); grid.className = 'lvl-grid';
-    LEVELS.forEach((l, i) => {
-      const unlocked = i === 0 || (save.levels[LEVELS[i - 1].id]?.stars > 0);
+    // pager: one level at a time with prev/next — scales to any number of levels
+    const isUnlocked = (i) => i === 0 || (save.levels[LEVELS[i - 1].id]?.stars > 0);
+    let furthest = 0;
+    for (let i = 0; i < LEVELS.length; i++) if (isUnlocked(i)) furthest = i;
+    if (this._lvlIdx == null || this._lvlIdx >= LEVELS.length) this._lvlIdx = furthest;
+
+    const pager = document.createElement('div');
+    pager.style.cssText = 'display:flex;align-items:stretch;gap:10px;width:100%;max-width:360px;margin:14px 0 0';
+    const arrow = (label) => { const b = document.createElement('button'); b.className = 'menu-btn secondary';
+      b.style.cssText = 'flex:0 0 56px;margin:0;max-width:none;font-size:22px;padding:0'; b.textContent = label; return b; };
+    const prev = arrow('‹');
+    const card = document.createElement('div'); card.className = 'lvl-card';
+    card.style.cssText = 'flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:26px 14px';
+    const next = arrow('›');
+    pager.appendChild(prev); pager.appendChild(card); pager.appendChild(next);
+    s.appendChild(pager);
+
+    const play = document.createElement('button'); play.className = 'menu-btn';
+    play.style.marginTop = '14px';
+    s.appendChild(play);
+
+    const render = () => {
+      const i = this._lvlIdx, l = LEVELS[i];
+      const unlocked = isUnlocked(i);
       const stars = save.levels[l.id]?.stars || 0;
-      const card = document.createElement('div'); card.className = 'lvl-card';
-      card.innerHTML = `<div style="font-weight:800">${i + 1}</div><div>${l.name}</div>
-        <div class="stars">${unlocked ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '🔒'}</div>`;
-      if (unlocked) card.onclick = () => onPlay(l); else card.style.opacity = .5;
-      grid.appendChild(card);
-    });
-    s.appendChild(grid);
+      card.innerHTML = `
+        <div style="font-size:13px;color:#9fb0a6;font-weight:700">LEVEL ${i + 1} / ${LEVELS.length}</div>
+        <div style="font-size:24px;font-weight:800">${l.name}</div>
+        <div class="stars" style="font-size:22px">${unlocked ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '🔒'}</div>
+        ${unlocked ? '' : `<div style="font-size:12px;color:#9fb0a6">Clear level ${i} to unlock</div>`}`;
+      play.textContent = unlocked ? 'Play' : '🔒 Locked';
+      play.disabled = !unlocked;
+      play.onclick = unlocked ? () => onPlay(l) : null;
+      prev.disabled = i === 0;
+      next.disabled = i === LEVELS.length - 1;
+    };
+    prev.onclick = () => { if (this._lvlIdx > 0) { this._lvlIdx--; render(); } };
+    next.onclick = () => { if (this._lvlIdx < LEVELS.length - 1) { this._lvlIdx++; render(); } };
+    render();
   }
 
   showWin(data) {
