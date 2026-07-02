@@ -1,4 +1,5 @@
 import { TIER_THRESHOLDS } from './constants.js';
+import { getProfile, worldAngle } from './hole-shapes.js';
 
 export function radiusToArea(r) { return Math.PI * r * r; }
 export function areaToRadius(a) { return Math.sqrt(Math.max(0, a) / Math.PI); }
@@ -30,7 +31,13 @@ export function canSwallow(hole, obj) {
   const sw = obj.swallow != null ? obj.swallow : obj.footprint;
   if (hole.radius < sw) return false;
   const dx = obj.x - hole.x, dz = obj.z - hole.z;
-  // Become dynamic only when the object's CENTRE is over the hole, so it drops
-  // straight down through the opening (nothing beneath it) — never pushed.
-  return (dx * dx + dz * dz) <= hole.radius * hole.radius;
+  // Become dynamic only when the object's CENTRE is over the OPENING, so it drops
+  // straight down through it (nothing beneath it) — never pushed. For shaped holes
+  // (hole.shape) the reach follows the same polar profile that draws the opening,
+  // so an object over a cat ear falls through the ear.
+  let reach = hole.radius;
+  if (hole.shape && hole.shape !== 'classic') {
+    reach *= getProfile(hole.shape)(worldAngle(dx, dz));
+  }
+  return (dx * dx + dz * dz) <= reach * reach;
 }

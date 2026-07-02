@@ -1,5 +1,5 @@
 import { LEVELS } from './levels.js';
-import { SKINS, canBuy } from './skins.js';
+import { SKINS, canBuy, SHAPES, canBuyShape } from './skins.js';
 import { GOLD_PACKS } from './progression.js';
 
 export class Menu {
@@ -55,9 +55,9 @@ export class Menu {
     const sp = document.createElement('div'); sp.style.flex = '1'; s.appendChild(sp);
   }
 
-  showShop(save, onBuy, onEquip, onBuyPack, onClose) {
+  showShop(save, onBuy, onEquip, onBuyShape, onEquipShape, onBuyPack, onClose) {
     this._clear(); const s = this._screen();
-    s.innerHTML = `<h1>Skins</h1><p class="sub">★ ${save.gold}</p>`;
+    s.innerHTML = `<h1>Shop</h1><p class="sub">★ ${save.gold}</p>`;
     const grid = document.createElement('div'); grid.className = 'shop-grid';
     for (const skin of SKINS) {
       const owned = save.skins.owned.includes(skin.id);
@@ -73,6 +73,22 @@ export class Menu {
       item.appendChild(btn); grid.appendChild(item);
     }
     s.appendChild(grid);
+    const shapeSec = document.createElement('p'); shapeSec.className = 'sub'; shapeSec.textContent = 'Hole Shapes';
+    s.appendChild(shapeSec);
+    const shapeGrid = document.createElement('div'); shapeGrid.className = 'shop-grid';
+    for (const sh of SHAPES) {
+      const owned = save.shapes.owned.includes(sh.id);
+      const equipped = save.shapes.equipped === sh.id;
+      const item = document.createElement('div'); item.className = 'shop-item';
+      item.innerHTML = `<div style="font-size:40px;line-height:54px">${sh.icon}</div>
+        <div style="font-weight:700">${sh.name}</div>`;
+      const btn = document.createElement('button'); btn.className = 'menu-btn';
+      if (equipped) { btn.textContent = 'Equipped'; btn.disabled = true; }
+      else if (owned) { btn.textContent = 'Equip'; btn.onclick = () => onEquipShape(sh.id); }
+      else { btn.textContent = '★ ' + sh.price; btn.disabled = !canBuyShape(save, sh.id); btn.onclick = () => onBuyShape(sh.id); }
+      item.appendChild(btn); shapeGrid.appendChild(item);
+    }
+    s.appendChild(shapeGrid);
     const sec = document.createElement('p'); sec.className = 'sub'; sec.textContent = 'Get Gold';
     s.appendChild(sec);
     const packs = document.createElement('div'); packs.className = 'shop-grid';

@@ -7,6 +7,7 @@ export function defaultSave() {
     gold: 0,
     levels: {},
     skins: { owned: ['classic'], equipped: 'classic' },
+    shapes: { owned: ['classic'], equipped: 'classic' }, // unlockable hole silhouettes
     settings: { muted: false, haptics: true },
   };
 }
@@ -25,6 +26,11 @@ export function deserialize(blob) {
     skins: {
       owned: Array.isArray(p.skins?.owned) ? Array.from(new Set(['classic', ...p.skins.owned])) : ['classic'],
       equipped: typeof p.skins?.equipped === 'string' ? p.skins.equipped : 'classic',
+    },
+    // shapes was added post-launch of the save format: default it when missing
+    shapes: {
+      owned: Array.isArray(p.shapes?.owned) ? Array.from(new Set(['classic', ...p.shapes.owned])) : ['classic'],
+      equipped: typeof p.shapes?.equipped === 'string' ? p.shapes.equipped : 'classic',
     },
     settings: { ...d.settings, ...(p.settings || {}) },
   };

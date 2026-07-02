@@ -33,3 +33,18 @@ test('buy throws when unaffordable; equip throws when unowned', () => {
   assert.throws(() => buy(s, paid.id));
   assert.throws(() => equip(s, paid.id));
 });
+
+test('shapes: classic owned by default; buy deducts gold; equip switches', async () => {
+  const { SHAPES, canBuyShape, buyShape, equipShape } = await import('../src/skins.js');
+  const { defaultSave } = await import('../src/save.js');
+  let s = defaultSave();
+  assert.ok(s.shapes.owned.includes('classic'));
+  const paid = SHAPES.find(x => x.price > 0);
+  assert.equal(canBuyShape(s, paid.id), false);
+  s.gold = paid.price + 10;
+  s = buyShape(s, paid.id);
+  assert.equal(s.gold, 10);
+  s = equipShape(s, paid.id);
+  assert.equal(s.shapes.equipped, paid.id);
+  assert.throws(() => equipShape(defaultSave(), paid.id));
+});

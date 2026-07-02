@@ -24,3 +24,32 @@ export function equip(save, id) {
   if (!save.skins.owned.includes(id)) throw new Error('not owned ' + id);
   return { ...save, skins: { ...save.skins, equipped: id } };
 }
+
+// Unlockable hole SHAPES (silhouettes; profiles live in hole-shapes.js).
+// Cosmetic-plus: the capture region follows the visible outline, but the base
+// radius/size gate is unchanged — no shape is stronger than another.
+export const SHAPES = [
+  { id: 'classic', name: 'Round',  price: 0,   icon: '⚫' },
+  { id: 'cat',     name: 'Cat',    price: 150, icon: '🐱' },
+  { id: 'star',    name: 'Star',   price: 250, icon: '⭐' },
+  { id: 'flower',  name: 'Flower', price: 400, icon: '🌸' },
+  { id: 'gear',    name: 'Gear',   price: 600, icon: '⚙️' },
+];
+
+export function getShape(id) { return SHAPES.find(s => s.id === id) || SHAPES[0]; }
+
+export function canBuyShape(save, id) {
+  const s = getShape(id);
+  return !save.shapes.owned.includes(id) && save.gold >= s.price;
+}
+
+export function buyShape(save, id) {
+  if (!canBuyShape(save, id)) throw new Error('cannot buy shape ' + id);
+  const s = getShape(id);
+  return { ...save, gold: save.gold - s.price, shapes: { ...save.shapes, owned: [...save.shapes.owned, id] } };
+}
+
+export function equipShape(save, id) {
+  if (!save.shapes.owned.includes(id)) throw new Error('shape not owned ' + id);
+  return { ...save, shapes: { ...save.shapes, equipped: id } };
+}

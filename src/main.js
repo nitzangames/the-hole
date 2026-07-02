@@ -26,11 +26,11 @@ import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { load, save } from './save.js';
 import { starsForTime, goldForLevel, mergeStars, GOLD_PACKS } from './progression.js';
-import { getSkin, buy as buySkin, equip as equipSkin } from './skins.js';
+import { getSkin, buy as buySkin, equip as equipSkin, buyShape, equipShape } from './skins.js';
 import { Audio } from './audio.js';
 import { vibrate } from './haptics.js';
 
-const VERSION = '0.14.6';
+const VERSION = '0.15.0';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');
@@ -111,6 +111,8 @@ attachInput(canvas, s => { steer = s; }, () => { steer = { sx: 0, sz: 0, mag: 0 
 function applySkin() {
   const sk = getSkin(saveData.skins.equipped);
   holeView.setSkin(sk.disc, sk.rim);
+  holeView.setShape(saveData.shapes.equipped);
+  if (hole) hole.shape = saveData.shapes.equipped; // capture reach follows the silhouette
 }
 
 function startLevel(def) {
@@ -138,6 +140,8 @@ function openShop() {
   menu.showShop(saveData,
     id => { saveData = buySkin(saveData, id); save(saveData); openShop(); },
     id => { saveData = equipSkin(saveData, id); save(saveData); applySkin(); openShop(); },
+    id => { saveData = buyShape(saveData, id); save(saveData); openShop(); },
+    id => { saveData = equipShape(saveData, id); save(saveData); applySkin(); openShop(); },
     buyGoldPack,
     toLevelSelect);
 }

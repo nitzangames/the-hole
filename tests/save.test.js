@@ -25,3 +25,10 @@ test('deserialize falls back to default on garbage or version mismatch', () => {
   assert.equal(deserialize(JSON.stringify({ version: -1, gold: 9 })).gold, 0);
   assert.equal(deserialize(null).version, SAVE_VERSION);
 });
+
+test('old saves without shapes get the default shapes block', () => {
+  const old = JSON.stringify({ version: SAVE_VERSION, gold: 50, levels: {}, skins: { owned: ['classic'], equipped: 'classic' }, settings: {} });
+  const s = deserialize(old);
+  assert.deepEqual(s.shapes, { owned: ['classic'], equipped: 'classic' });
+  assert.equal(s.gold, 50);
+});
