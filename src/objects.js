@@ -89,6 +89,20 @@ function buildTower(THREE, v = 0) {
   return g;
 }
 
+// Gable roof: two sloped slabs meeting at a ridge that runs along the x axis.
+// wallTop = top of the walls; depth = building size along z; slabs overhang a bit.
+function gableRoof(THREE, g, { width, depth, wallTop, color, pitch = 0.64, thick = 0.14 }) {
+  const half = depth / 2;
+  const ridgeY = wallTop + half * Math.tan(pitch);
+  const len = half / Math.cos(pitch) + 0.3;
+  for (const s of [-1, 1]) {
+    const slab = flat(THREE, new THREE.BoxGeometry(width, thick, len), color);
+    slab.rotation.x = s * pitch;
+    slab.position.set(0, ridgeY - (len / 2) * Math.sin(pitch), s * (len / 2) * Math.cos(pitch));
+    g.add(slab);
+  }
+}
+
 // ---------- Farm ----------
 function buildHaybale(THREE, v = 0) {
   const g = new THREE.Group();
@@ -129,8 +143,7 @@ function buildTractor(THREE, v = 0) {
 function buildBarn(THREE, v = 0) {
   const g = new THREE.Group();
   g.add(at(flat(THREE, new THREE.BoxGeometry(2.6, 1.8, 2.2), 0xb03a2e), 0, 0.9, 0));
-  const roof = flat(THREE, new THREE.CylinderGeometry(1.15, 1.15, 2.6, 3, 1), 0x8a4a3a);
-  roof.rotation.z = Math.PI / 2; roof.rotation.x = Math.PI; roof.position.y = 2.05; g.add(roof);
+  gableRoof(THREE, g, { width: 3.0, depth: 2.2, wallTop: 1.75, color: 0x8a4a3a, pitch: 0.7 });
   g.add(at(flat(THREE, new THREE.BoxGeometry(0.9, 1.0, 0.05), 0xf0ede4), 0, 0.5, 1.11)); // door
   return g;
 }
@@ -215,16 +228,14 @@ function buildSled(THREE, v = 0) {
 function buildCabin(THREE, v = 0) {
   const g = new THREE.Group();
   g.add(at(flat(THREE, new THREE.BoxGeometry(2.2, 1.5, 2.0), 0x7a4a22), 0, 0.75, 0));
-  const roof = flat(THREE, new THREE.CylinderGeometry(1.15, 1.15, 2.4, 3, 1), 0xe8f2f8); // snow roof
-  roof.rotation.z = Math.PI / 2; roof.rotation.x = Math.PI; roof.position.y = 1.85; g.add(roof);
+  gableRoof(THREE, g, { width: 2.5, depth: 2.0, wallTop: 1.45, color: 0xe8f2f8 }); // snowy roof
   return g;
 }
 function buildLodge(THREE, v = 0) {
   const g = new THREE.Group();
   g.add(at(flat(THREE, new THREE.BoxGeometry(3.4, 2.4, 2.6), 0x8a5a2b), 0, 1.2, 0));
-  const roof = flat(THREE, new THREE.CylinderGeometry(1.7, 1.7, 3.8, 3, 1), 0xe8f2f8);
-  roof.rotation.z = Math.PI / 2; roof.rotation.x = Math.PI; roof.position.y = 2.9; g.add(roof);
-  g.add(at(flat(THREE, new THREE.BoxGeometry(0.5, 1.2, 0.5), 0x5a4a3a), 1.2, 3.4, 0.5)); // chimney
+  gableRoof(THREE, g, { width: 3.8, depth: 2.6, wallTop: 2.35, color: 0xe8f2f8, pitch: 0.68, thick: 0.18 });
+  g.add(at(flat(THREE, new THREE.BoxGeometry(0.5, 1.3, 0.5), 0x5a4a3a), 1.1, 3.1, 0.55)); // chimney
   return g;
 }
 
