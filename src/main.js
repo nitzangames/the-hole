@@ -30,7 +30,7 @@ import { getSkin, buy as buySkin, equip as equipSkin, buyShape, equipShape } fro
 import { Audio } from './audio.js';
 import { vibrate } from './haptics.js';
 
-const VERSION = '0.16.0';
+const VERSION = '0.16.1';
 document.getElementById('version').textContent = 'v' + VERSION;
 
 const canvas = document.getElementById('game');

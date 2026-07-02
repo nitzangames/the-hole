@@ -20,6 +20,15 @@ export class Menu {
   showLevelSelect(save, onPlay, onShop, onToggle) {
     this._clear(); const s = this._screen();
     s.innerHTML = `<h1>Levels</h1><p class="sub">★ ${save.gold}</p>`;
+    // top action bar — always reachable without scrolling
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:10px;width:100%;max-width:360px;margin:0 0 12px';
+    const mk = (label, on) => { const b = document.createElement('button'); b.className = 'menu-btn secondary';
+      b.style.cssText = 'flex:1;margin:0;max-width:none'; b.textContent = label; b.onclick = on; return b; };
+    row.appendChild(mk('Shop', onShop));
+    row.appendChild(mk(save.settings.muted ? '🔇 Muted' : '🔊 Sound', () => onToggle('muted')));
+    row.appendChild(mk(save.settings.haptics ? '📳 Haptics' : '📴 Haptics', () => onToggle('haptics')));
+    s.appendChild(row);
     const grid = document.createElement('div'); grid.className = 'lvl-grid';
     LEVELS.forEach((l, i) => {
       const unlocked = i === 0 || (save.levels[LEVELS[i - 1].id]?.stars > 0);
@@ -31,14 +40,6 @@ export class Menu {
       grid.appendChild(card);
     });
     s.appendChild(grid);
-    const shop = document.createElement('button'); shop.className = 'menu-btn secondary'; shop.textContent = 'Shop';
-    shop.onclick = onShop; s.appendChild(shop);
-    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;margin-top:8px';
-    const mk = (label, on) => { const b = document.createElement('button'); b.className = 'menu-btn secondary';
-      b.style.maxWidth = '160px'; b.textContent = label; b.onclick = on; return b; };
-    row.appendChild(mk(save.settings.muted ? '🔇 Muted' : '🔊 Sound', () => onToggle('muted')));
-    row.appendChild(mk(save.settings.haptics ? '📳 Haptics' : '📴 Haptics', () => onToggle('haptics')));
-    s.appendChild(row);
   }
 
   showWin(data) {
@@ -58,6 +59,11 @@ export class Menu {
   showShop(save, onBuy, onEquip, onBuyShape, onEquipShape, onBuyPack, onClose) {
     this._clear(); const s = this._screen();
     s.innerHTML = `<h1>Shop</h1><p class="sub">★ ${save.gold}</p>`;
+    // back button at the top — no scrolling to leave the shop
+    const back = document.createElement('button'); back.className = 'menu-btn secondary';
+    back.style.cssText = 'width:100%;max-width:360px;margin:0 0 12px';
+    back.textContent = '← Back';
+    back.onclick = onClose; s.appendChild(back);
     const grid = document.createElement('div'); grid.className = 'shop-grid';
     for (const skin of SKINS) {
       const owned = save.skins.owned.includes(skin.id);
@@ -101,7 +107,5 @@ export class Menu {
       item.appendChild(btn); packs.appendChild(item);
     }
     s.appendChild(packs);
-    const close = document.createElement('button'); close.className = 'menu-btn secondary'; close.textContent = 'Back';
-    close.onclick = onClose; s.appendChild(close);
   }
 }
