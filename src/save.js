@@ -5,6 +5,7 @@ export function defaultSave() {
   return {
     version: SAVE_VERSION,
     gold: 0,
+    fulfilledNbucksReceipts: [],
     levels: {},
     skins: { owned: ['classic'], equipped: 'classic' },
     shapes: { owned: ['classic'], equipped: 'classic' }, // unlockable hole silhouettes
@@ -22,6 +23,9 @@ export function deserialize(blob) {
   return {
     version: SAVE_VERSION,
     gold: typeof p.gold === 'number' ? p.gold : 0,
+    fulfilledNbucksReceipts: Array.isArray(p.fulfilledNbucksReceipts)
+      ? p.fulfilledNbucksReceipts.filter(id => typeof id === 'string')
+      : [],
     levels: { ...(p.levels && typeof p.levels === 'object' ? p.levels : {}) },
     skins: {
       owned: Array.isArray(p.skins?.owned) ? Array.from(new Set(['classic', ...p.skins.owned])) : ['classic'],

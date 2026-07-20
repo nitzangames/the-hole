@@ -126,13 +126,40 @@ async function buyGoldPack(packId) {
   const pack = GOLD_PACKS.find(p => p.id === packId); if (!pack) return;
   const sdk = window.PlaySDK;
   if (sdk && !sdk.nbucks?.spend) return;
-  if (sdk?.nbucks?.spend) {
+  const fulfill = async (result) => {
+    const receiptId = typeof result?.receiptId === 'string' ? result.receiptId : null;
+    const receipts = Array.isArray(saveData.fulfilledNbucksReceipts)
+      ? saveData.fulfilledNbucksReceipts
+      : [];
+    if (receiptId && receipts.includes(receiptId)) return;
+    const previousSave = saveData;
+    saveData = {
+      ...saveData,
+      gold: saveData.gold + pack.gold,
+      fulfilledNbucksReceipts: receiptId ? [...receipts, receiptId] : receipts,
+    };
     try {
-      await sdk.nbucks.spend({ amount: pack.nbucks, reason: 'gold_pack:' + pack.id });
-    } catch { return; } // user cancelled or insufficient NBucks
+      await save(saveData);
+    } catch (error) {
+      saveData = previousSave;
+      throw error;
+    }
+  };
+  try {
+    if (sdk?.nbucks?.spend) {
+      await sdk.nbucks.spend({
+        amount: pack.nbucks,
+        itemDescription: `${pack.gold} gold`,
+        itemId: `gold-pack.${pack.id}`,
+        fulfill,
+      });
+    } else {
+      await fulfill({});
+    }
+  } catch {
+    return; // user cancelled, insufficient NBucks, or fulfillment failed
   }
-  saveData = { ...saveData, gold: saveData.gold + pack.gold };
-  await save(saveData); hud.setGold(saveData.gold);
+  hud.setGold(saveData.gold);
   openShop();
 }
 
