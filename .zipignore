@@ -8,6 +8,7 @@ node_modules/*
 render-thumbnail.js
 README.md
 *.log
+play-sdk.js
 .zipignore
 hole-styles.html
 thumbnails.html
