@@ -1,5 +1,5 @@
 export const SAVE_VERSION = 1;
-const KEY = 'the-hole:save:v1';
+export const SAVE_KEY = 'the-hole:save:v1';
 
 export function defaultSave() {
   return {
@@ -42,14 +42,14 @@ export function deserialize(blob) {
 
 export async function load() {
   const sdk = (typeof window !== 'undefined' && window.PlaySDK) || null;
-  if (sdk?.load) { try { const b = await sdk.load(KEY); if (b) return deserialize(b); } catch {} }
-  if (typeof localStorage !== 'undefined') return deserialize(localStorage.getItem(KEY));
+  if (sdk?.load) { try { const b = await sdk.load(SAVE_KEY); if (b) return deserialize(b); } catch {} }
+  if (typeof localStorage !== 'undefined') return deserialize(localStorage.getItem(SAVE_KEY));
   return defaultSave();
 }
 
 export async function save(state) {
   const blob = serialize(state);
   const sdk = (typeof window !== 'undefined' && window.PlaySDK) || null;
-  if (sdk?.save) { try { await sdk.save(KEY, blob); } catch {} }
-  if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, blob);
+  if (sdk?.save) { try { await sdk.save(SAVE_KEY, blob); } catch {} }
+  if (typeof localStorage !== 'undefined') localStorage.setItem(SAVE_KEY, blob);
 }

@@ -24,7 +24,7 @@ const GROUND_TEXTURES = {
 };
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
-import { load, save } from './save.js';
+import { load, save, deserialize, serialize, SAVE_KEY } from './save.js';
 import { starsForTime, goldForLevel, mergeStars, GOLD_PACKS } from './progression.js';
 import { getSkin, buy as buySkin, equip as equipSkin, buyShape, equipShape } from './skins.js';
 import { Audio } from './audio.js';
@@ -128,6 +128,22 @@ async function buyGoldPack(packId) {
   if (sdk && !sdk.nbucks?.spend) return;
   const fulfill = async (result) => {
     const receiptId = typeof result?.receiptId === 'string' ? result.receiptId : null;
+    if (receiptId && typeof sdk?.updateSave === 'function') {
+      const saved = await sdk.updateSave(SAVE_KEY, (currentBlob) => {
+        const current = currentBlob ? deserialize(currentBlob) : saveData;
+        const currentReceipts = Array.isArray(current.fulfilledNbucksReceipts)
+          ? current.fulfilledNbucksReceipts
+          : [];
+        if (currentReceipts.includes(receiptId)) return serialize(current);
+        return serialize({
+          ...current,
+          gold: current.gold + pack.gold,
+          fulfilledNbucksReceipts: [...currentReceipts, receiptId],
+        });
+      });
+      saveData = deserialize(saved);
+      return;
+    }
     const receipts = Array.isArray(saveData.fulfilledNbucksReceipts)
       ? saveData.fulfilledNbucksReceipts
       : [];
